@@ -21,7 +21,8 @@ const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: 
 const MyWordsView = dynamic(() => import("@/components/my-words-view"), { ssr: false })
 const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { ssr: false })
 const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr: false })
-import ExploreView, { openStops } from "@/components/explore-view"
+import { SectionCards } from "@/components/vocab-cards-view"
+import ExploreView from "@/components/explore-view"
 const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
@@ -163,6 +164,9 @@ const THEME_GRADIENTS: Record<string, string> = {
 }
 
 // Song descriptions for Song Page + Dance carousel
+/** YYYY-MM-DD where the player is, so evening practice counts for today. */
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+
 const SONG_DESCRIPTIONS: Record<number, string> = {
   1:"The alphabet letters",2:"The special letters",3:"Vowel sounds",4:"Body parts and face vocab",5:"Clothing words",6:"Family members",7:"Jobs and careers vocab",8:"Vowels with a unicorn twist",9:"Pets and animals vocab",10:"Animal habitats and homes",11:"Rooms in your house",12:"Where is it? location words",13:"Giving and following directions",14:"Numbers one through twenty",15:"Counting by tens to one hundred",16:"Days, months, and seasons",17:"Telling time",18:"Colors",19:"Feelings and emotions",20:"Hunger and thirst expressions",21:"Fruit names",22:"Vegetable names",23:"Breakfast, lunch, and dinner",24:"Ordering and asking for things",25:"AR verbs conjugation",26:"Gustar — to like something",27:"Estar — to be (temporary)",28:"ER verbs conjugation",29:"Tener — to have",30:"Ser — to be (permanent)",31:"IR verbs conjugation",32:"IR — to go places",33:"Decir — to say or tell",34:"When to use preterite tense",35:"AR verbs in the past",36:"ER and IR verbs in the past",37:"Irregular past tense verbs",38:"Imperfect tense for the past",39:"Irregular imperfect verbs",40:"Imperfect vs preterite tense",41:"Future tense",42:"Irregular future tense verbs",43:"Conditional — would do something",44:"Irregular conditional verbs",45:"Personal and reflexive pronouns",46:"Direct and indirect object pronouns",47:"Commands and instructions",48:"Por vs para — tricky prepositions",49:"Subjunctive mood basics",50:"Fun phrases and expressions",
 }
@@ -1667,10 +1671,10 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
-  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites" | "words" | "all" | "cards" | "pad">("dashboard")
+  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "favorites" | "words" | "all" | "cards" | "pad">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
-  const [showBestScores, setShowBestScores] = useState(false)
+  const [allScores, setAllScores] = useState(false)
   const [showFavorites, setShowFavorites] = useState(false)
   // Daily time-on-app tracking (Progress chart). Map of YYYY-MM-DD → seconds.
   const [dailyTimeSeconds, setDailyTimeSeconds] = useState<Record<string, number>>({})
@@ -1704,7 +1708,7 @@ export default function HablaBeat() {
   useEffect(() => {
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return
-      const today = new Date().toISOString().slice(0, 10)
+      const today = localDay(new Date())
       setDailyTimeSeconds(prev => {
         const next = { ...prev, [today]: (prev[today] ?? 0) + 30 }
         try { localStorage.setItem("hablabeat-daily-time", JSON.stringify(next)) } catch {}
@@ -3514,8 +3518,8 @@ export default function HablaBeat() {
     )
   }
 
-  // ── FULLSCREEN TABS — Passport / Progress / Favorites ──────────────────────
-  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
+  // ── FULLSCREEN TABS — Passport / Favorites and lists ──────────────────────
+  if (currentView === "songs" && (homeView === "passport" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
     const TabHeader = ({ title, tab }: { title: string; tab?: NavTab }) => (
       <>
       {tab && <BottomNav tab={tab} onChange={setHomeView} />}
@@ -3563,12 +3567,23 @@ export default function HablaBeat() {
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
           <TabHeader title="Passport" tab="passport" />
-          <div className="px-4 pt-4 pb-24 max-w-md mx-auto">
-            <div className="rounded-2xl px-4 py-3 mb-4" style={{ background: "linear-gradient(135deg, rgba(30,58,138,0.10), rgba(30,58,138,0.03))", border: `1.5px solid ${INK}40` }}>
-              <div className="text-[11px] font-black uppercase tracking-wider" style={{ color: INK + "cc" }}>Stamps earned</div>
-              <div className="font-black text-3xl leading-none" style={{ color: INK }}>{stampedCount}<span className="text-base font-bold ml-1" style={{ color: INK + "80" }}>/ {countries.length}</span></div>
-              <div className="text-xs font-bold mt-1" style={{ color: INK + "b3" }}>Finish every song in a country to earn its stamp.</div>
+          <div className="px-4 pt-4 pb-28 max-w-md lg:max-w-5xl mx-auto">
+            <div className="lg:grid lg:grid-cols-2 lg:gap-10">
+            <section>
+            <div className="grid grid-cols-3 rounded-2xl py-4 mb-3 text-center" data-testid="passport-summary" style={{ background: "#e9eefb", border: `1.5px solid ${INK}40`, color: INK }}>
+              {[
+                [stampedCount, countries.length, "Stamps"],
+                [countries.reduce((n, c) => n + c.done, 0), allSongs.length, "Songs"],
+                [dailyStreak, null, dailyStreak === 1 ? "Day streak" : "Days streak"],
+              ].map(([n, of, label]) => (
+                <div key={label as string}>
+                  <div className="font-black text-3xl leading-none">{n}{of != null && <span className="text-base font-bold"> / {of}</span>}</div>
+                  <div className="text-sm font-bold mt-1.5">{label}</div>
+                </div>
+              ))}
             </div>
+            <h2 className="text-lg font-black text-gray-900 mt-5 px-1">Stamps</h2>
+            <p className="text-sm font-medium text-gray-700 mb-3 px-1">Finish every song in a country to earn its stamp.</p>
             <div className="grid grid-cols-3 gap-3">
               {countries.map(c => {
                 const code = COUNTRY_CODE[c.country]
@@ -3600,9 +3615,10 @@ export default function HablaBeat() {
                         }}
                       />
                     )}
-                    <span className="font-black text-[11px] mt-1 text-center leading-tight" style={{ color: INK, opacity: c.stamped ? 1 : 0.55, letterSpacing: "0.02em" }}>
+                    <span className="font-black text-[11px] mt-1 text-center leading-tight" style={{ color: INK, opacity: c.stamped ? 1 : 0.75, letterSpacing: "0.02em" }}>
                       {c.country.toUpperCase()}
                     </span>
+                    {!c.stamped && <span className="text-xs font-bold text-slate-600">{c.done} of {c.total}</span>}
                     {c.stamped && (
                       <span className="absolute -top-1 -right-1 text-[9px] font-black px-1.5 py-0.5 rounded-full" style={{ background: INK, color: "#fff", transform: "rotate(8deg)", letterSpacing: "0.06em" }}>
                         STAMPED
@@ -3612,24 +3628,17 @@ export default function HablaBeat() {
                 )
               })}
             </div>
-          </div>
-        </div>
-      )
-    }
+            </section>
 
-    // Progress — chart + best scores
-    if (homeView === "progress") {
-      return (
-        <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
-          <TabHeader title="Progress" tab="progress" />
-          <div className="px-4 pt-4 pb-24 max-w-md mx-auto">
+            <section>
+            <h2 className="text-lg font-black text-gray-900 mt-8 lg:mt-0 mb-3 px-1">Time practiced</h2>
             {(() => {
               const days = progressRange === "week" ? 7 : 30
               const today = new Date(); today.setHours(0,0,0,0)
               const buckets: { date: string; mins: number; label: string }[] = []
               for (let i = days - 1; i >= 0; i--) {
                 const d = new Date(today); d.setDate(today.getDate() - i)
-                const key = d.toISOString().slice(0,10)
+                const key = localDay(d)
                 const secs = dailyTimeSeconds[key] ?? 0
                 const mins = Math.round(secs / 60)
                 const label = progressRange === "week"
@@ -3647,9 +3656,9 @@ export default function HablaBeat() {
                 <div className="rounded-2xl px-3 pt-3 pb-2 mb-4" style={{ background: "rgba(74,124,219,0.06)", border: "1px solid rgba(74,124,219,0.18)" }}>
                   <div className="flex items-center justify-between mb-3">
                     <div>
-                      <div className="text-[11px] font-black uppercase tracking-wider text-gray-500">Today</div>
-                      <div className="font-black text-2xl text-gray-900 leading-none">{todayMin}<span className="text-sm text-gray-500 font-bold ml-1">min</span></div>
-                      <div className="text-[11px] font-bold text-gray-500 mt-0.5">avg {avgMin} min · {totalMin} min total</div>
+                      <div className="text-[11px] font-black uppercase tracking-wider text-gray-600">Today</div>
+                      <div className="font-black text-2xl text-gray-900 leading-none">{todayMin}<span className="text-sm text-gray-600 font-bold ml-1">min</span></div>
+                      <div className="text-[11px] font-bold text-gray-600 mt-0.5">avg {avgMin} min · {totalMin} min total</div>
                     </div>
                     <div className="flex items-center rounded-full p-0.5" style={{ background: "rgba(0,0,0,0.06)" }}>
                       {(["week","month"] as const).map(r => (
@@ -3699,15 +3708,15 @@ export default function HablaBeat() {
               )
             })()}
 
-            <h3 className="text-sm font-black text-gray-700 mb-2 px-1">🏆 Best Scores</h3>
+            <h2 className="text-lg font-black text-gray-900 mt-6 mb-2 px-1">Best scores</h2>
             {(() => {
               const ranked = Object.entries(popHighScores)
                 .map(([num, score]) => ({ num: Number(num), score: score as number }))
                 .sort((a, b) => b.score - a.score)
-              if (ranked.length === 0) return <p className="text-sm text-gray-500 py-6 text-center">No scores yet — play a song!</p>
+              if (ranked.length === 0) return <p className="text-sm text-gray-600 py-6 text-center">No scores yet. Play a song to get your first one.</p>
               return (
                 <div className="space-y-2">
-                  {ranked.map((row, i) => {
+                  {ranked.slice(0, allScores ? undefined : 5).map((row, i) => {
                     const songInfo = curriculumData.flatMap(c => c.sections.flatMap(s => s.songs.map((sg: any) => ({ ...sg, secId: s.id, catId: c.id })))).find((s: any) => s.number === row.num)
                     if (!songInfo) return null
                     return (
@@ -3717,16 +3726,21 @@ export default function HablaBeat() {
                         <span className="text-base font-black w-6 text-center" style={{ color: i === 0 ? "#f59e0b" : i === 1 ? "#94a3b8" : i === 2 ? "#a16207" : "#9ca3af" }}>{i + 1}</span>
                         <div className="flex-1 min-w-0">
                           <div className="font-black text-sm truncate text-gray-900">{songInfo.title}</div>
-                          <div className="text-[11px] text-gray-500 font-semibold">Song {row.num}</div>
+                          <div className="text-[11px] text-gray-600 font-semibold">Song {row.num}</div>
                         </div>
                         <div className="font-black text-sm" style={{ color: "#f59e0b" }}>💰 {row.score}</div>
                         {bestGrades[row.num] && <span className="text-[10px] font-black px-2 py-0.5 rounded-full" style={{ background: "rgba(74,124,219,0.15)", color: "#4a7cdb" }}>{bestGrades[row.num]}</span>}
                       </button>
                     )
                   })}
+                  {ranked.length > 5 && !allScores && (
+                    <button onClick={() => setAllScores(true)} className="w-full min-h-[48px] rounded-2xl font-bold text-gray-800 active:scale-[0.98] transition-transform" style={{ border: "1px solid #d5dce6", background: "#fff" }}>Show all {ranked.length}</button>
+                  )}
                 </div>
               )
             })()}
+            </section>
+            </div>
           </div>
         </div>
       )
@@ -3998,6 +4012,7 @@ export default function HablaBeat() {
           onFavorite={toggleFavorite}
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
           onMap={() => setHomeView("map")}
+          cards={<SectionCards key={missionSec.id} group={{ title: missionSec.title, flag: "", songs: missionSec.songs }} />}
           more={[
             { icon: "🎵", label: "All songs", onClick: () => setHomeView("all") },
             { icon: "🧠", label: comprehension.later.length > 0 ? `My words (${comprehension.later.length})` : "My words", onClick: () => setHomeView("words") },
@@ -4110,126 +4125,6 @@ export default function HablaBeat() {
           />
         )}
 
-        {/* ── Progress modal — daily time chart + best scores ─────────────────── */}
-        {showBestScores && (
-          <div className="fixed inset-0 z-[200] flex items-end md:items-center justify-center" style={{ background: "rgba(0,0,0,0.55)" }} onClick={() => setShowBestScores(false)}>
-            <div className="w-full max-w-md rounded-t-3xl md:rounded-3xl bg-white px-4 pt-5 pb-8 mx-2 max-h-[85dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-black text-gray-900">📈 Progress</h2>
-                <button onClick={() => setShowBestScores(false)} className="text-sm text-gray-500 font-bold">Close</button>
-              </div>
-
-              {/* Daily-time chart */}
-              {(() => {
-                const days = progressRange === "week" ? 7 : 30
-                const today = new Date(); today.setHours(0,0,0,0)
-                const buckets: { date: string; mins: number; label: string }[] = []
-                for (let i = days - 1; i >= 0; i--) {
-                  const d = new Date(today); d.setDate(today.getDate() - i)
-                  const key = d.toISOString().slice(0,10)
-                  const secs = dailyTimeSeconds[key] ?? 0
-                  const mins = Math.round(secs / 60)
-                  const label = progressRange === "week"
-                    ? ["S","M","T","W","T","F","S"][d.getDay()]
-                    : String(d.getDate())
-                  buckets.push({ date: key, mins, label })
-                }
-                const max = Math.max(1, ...buckets.map(b => b.mins))
-                const totalMin = buckets.reduce((s,b) => s + b.mins, 0)
-                const activeDays = buckets.filter(b => b.mins > 0).length
-                const avgMin = activeDays > 0 ? Math.round(totalMin / activeDays) : 0
-                const todayMin = buckets[buckets.length - 1].mins
-                const chartH = 110
-                return (
-                  <div className="rounded-2xl px-3 pt-3 pb-2 mb-4" style={{ background: "rgba(74,124,219,0.06)", border: "1px solid rgba(74,124,219,0.18)" }}>
-                    {/* Header: range pills + summary */}
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <div className="text-[11px] font-black uppercase tracking-wider text-gray-500">Today</div>
-                        <div className="font-black text-2xl text-gray-900 leading-none">{todayMin}<span className="text-sm text-gray-500 font-bold ml-1">min</span></div>
-                        <div className="text-[11px] font-bold text-gray-500 mt-0.5">avg {avgMin} min · {totalMin} min total</div>
-                      </div>
-                      <div className="flex items-center rounded-full p-0.5" style={{ background: "rgba(0,0,0,0.06)" }}>
-                        {(["week","month"] as const).map(r => (
-                          <button key={r} onClick={() => setProgressRange(r)}
-                            className="px-3 py-1 rounded-full text-xs font-black active:scale-95 transition-all"
-                            style={{
-                              background: progressRange === r ? "#fff" : "transparent",
-                              color: progressRange === r ? "#1e293b" : "#64748b",
-                              boxShadow: progressRange === r ? "0 1px 4px rgba(15,23,42,0.12)" : "none",
-                            }}>
-                            {r === "week" ? "Week" : "Month"}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {/* Bars */}
-                    <div className="flex items-end gap-1" style={{ height: chartH }}>
-                      {buckets.map((b, i) => {
-                        const h = b.mins > 0 ? Math.max(4, Math.round((b.mins / max) * (chartH - 18))) : 2
-                        const isToday = i === buckets.length - 1
-                        return (
-                          <div key={b.date} className="flex-1 flex flex-col items-center justify-end gap-1 min-w-0">
-                            <div className="w-full rounded-t-md" style={{
-                              height: h,
-                              background: isToday
-                                ? "linear-gradient(180deg,#fde047,#f59e0b)"
-                                : b.mins > 0 ? "#4a7cdb" : "rgba(0,0,0,0.10)",
-                              opacity: b.mins > 0 || isToday ? 1 : 0.5,
-                            }} />
-                          </div>
-                        )
-                      })}
-                    </div>
-                    {/* X-axis labels (sample every Nth in month view) */}
-                    <div className="flex items-end gap-1 mt-1">
-                      {buckets.map((b, i) => {
-                        const showLabel = progressRange === "week" || i === 0 || i === buckets.length - 1 || (progressRange === "month" && i % 5 === 0)
-                        const isToday = i === buckets.length - 1
-                        return (
-                          <div key={b.date} className="flex-1 text-center min-w-0">
-                            <span className="text-[9px] font-black tracking-tight" style={{ color: isToday ? "#f59e0b" : "rgba(15,23,42,0.45)" }}>
-                              {showLabel ? b.label : ""}
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })()}
-
-              <h3 className="text-sm font-black text-gray-700 mb-2 px-1">🏆 Best Scores</h3>
-              {(() => {
-                const ranked = Object.entries(popHighScores)
-                  .map(([num, score]) => ({ num: Number(num), score }))
-                  .sort((a, b) => b.score - a.score)
-                if (ranked.length === 0) return <p className="text-sm text-gray-500 py-6 text-center">No scores yet — play a song!</p>
-                return (
-                  <div className="space-y-2">
-                    {ranked.map((row, i) => {
-                      const songInfo = curriculumData.flatMap(c => c.sections.flatMap(s => s.songs.map((sg: any) => ({ ...sg, secId: s.id, catId: c.id })))).find((s: any) => s.number === row.num)
-                      if (!songInfo) return null
-                      return (
-                        <button key={row.num} onClick={() => { setShowBestScores(false); handlePlayDDR(songInfo.id, songInfo.catId, songInfo.secId) }}
-                          className="w-full flex items-center gap-3 p-3 rounded-2xl text-left active:scale-[0.98] transition-all"
-                          style={{ background: "rgba(0,0,0,0.04)", border: "1px solid rgba(0,0,0,0.06)" }}>
-                          <span className="text-base font-black w-6 text-center" style={{ color: i === 0 ? "#f59e0b" : i === 1 ? "#94a3b8" : i === 2 ? "#a16207" : "#9ca3af" }}>{i + 1}</span>
-                          <div className="flex-1 min-w-0">
-                            <div className="font-black text-sm truncate text-gray-900">{songInfo.title}</div>
-                            <div className="text-[11px] text-gray-500 font-semibold">Song {row.num}</div>
-                          </div>
-                          <div className="font-black text-sm" style={{ color: "#f59e0b" }}>💰 {row.score}</div>
-                          {bestGrades[row.num] && <span className="text-[10px] font-black px-2 py-0.5 rounded-full" style={{ background: "rgba(74,124,219,0.15)", color: "#4a7cdb" }}>{bestGrades[row.num]}</span>}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )
-              })()}
-            </div>
-          </div>
-        )}
 
         {/* ── Favorites modal ─────────────────────────────────────────────────── */}
         {showFavorites && (
@@ -4795,33 +4690,14 @@ export default function HablaBeat() {
             {(
               <div className="w-full relative flex-1 min-h-0" style={isDesktop ? { height: "calc(100vh - 56px)" } : undefined}>
                 <BottomNav tab="map" onChange={setHomeView} />
-                {(() => {
-                  // Carry on from here, without hunting for the pin
-                  const { stops, allSecs, missionSec } = getRoute()
-                  const stop = stops[allSecs.indexOf(missionSec)]
-                  const next = stop.songs.find((x: any) => (popHighScores[x.number] ?? 0) === 0)
-                  return (
-                    <button onClick={() => setHomeView("dashboard")} className="fixed left-4 right-4 z-30 mx-auto flex min-h-[68px] max-w-md items-center gap-3 rounded-2xl bg-white px-4 text-left active:scale-[.98] transition-transform"
-                      style={{ bottom: "calc(env(safe-area-inset-bottom) + 82px)", border: "2px solid #f59e42", boxShadow: "0 6px 20px rgba(15,23,42,.22)" }}>
-                      <span className="text-3xl leading-none" aria-hidden>{stop.flag}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-extrabold text-gray-900">{stop.country}</span>
-                        <span className="block truncate text-sm font-medium text-gray-700">{next ? `Next song: ${next.title}` : "All songs done"}</span>
-                      </span>
-                      <span className="rounded-full px-4 py-2.5 font-extrabold text-white" style={{ background: "#0A75D3" }}>Go</span>
-                    </button>
-                  )
-                })()}
                 <MapboxMap
                   currentId={getRoute().missionSec.id}
                   stops={(() => {
-                    const { stops, missionSec } = getRoute()
-                    const open = openStops(stops)
-                    return Object.fromEntries(stops.map((x, i) => {
-                      const done = x.done === x.songs.length
-                      const state = x.id === missionSec.id && open[i] ? "active" as const : done ? "done" as const : open[i] ? "open" as const : "locked" as const
-                      return [x.id, { flag: x.flag, state, status: done ? "done" : open[i] ? `${x.done} of ${x.songs.length} songs` : "locked" }]
-                    }))
+                    const { stops } = getRoute()
+                    return Object.fromEntries(stops.map((x) => [x.id, {
+                      done: x.done === x.songs.length,
+                      status: x.done === x.songs.length ? "done" : `${x.done} of ${x.songs.length} songs done`,
+                    }]))
                   })()}
                   onSelectSection={(sectionId) => {
                     // Route to dashboard pinned to the chosen section. Clear any

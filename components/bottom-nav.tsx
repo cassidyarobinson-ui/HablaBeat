@@ -1,19 +1,18 @@
 "use client"
 
-export type NavTab = "map" | "passport" | "progress" | "cards"
+export type NavTab = "map" | "passport" | "cards"
 
 const TABS: { id: NavTab; icon: string; label: string }[] = [
   { id: "map", icon: "🗺️", label: "Explore" },
   { id: "passport", icon: "📘", label: "Passport" },
-  { id: "progress", icon: "📈", label: "Progress" },
   { id: "cards", icon: "🃏", label: "Flashcards" },
 ]
 
-/** The four main places in the app. Explore is the map; a country's page sits inside it. */
+/** The three main places in the app. Explore is the map; a country's page sits inside it. */
 export default function BottomNav({ tab, onChange }: { tab: NavTab; onChange: (tab: NavTab) => void }) {
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 bg-white pb-safe-bottom" style={{ borderTop: "1px solid #dfe5ee" }}>
-      <div className="mx-auto grid max-w-md grid-cols-4">
+      <div className="mx-auto grid max-w-md grid-cols-3">
         {TABS.map((t) => (
           <button key={t.id} aria-current={t.id === tab ? "page" : undefined}
             onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}

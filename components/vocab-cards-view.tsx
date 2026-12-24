@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react"
 import { recordAnswer, useComprehension, weakWords } from "@/lib/songs/comprehension"
+import { isKnown, setCardKnown, useKnownCards } from "@/lib/songs/cards"
 import { SONG_WORDS, type RecallWord } from "@/lib/songs/words"
 
 type Song = { number: number; title: string }
-type Group = { title: string; flag: string; songs: Song[] }
+export type Group = { title: string; flag: string; songs: Song[] }
 type Card = { song: number; word: RecallWord }
 type Deck = { title: string; cards: Card[] }
 
@@ -44,15 +45,55 @@ function speak(text: string) {
   speechSynthesis.speak(u)
 }
 
+const countKnown = (known: ReadonlySet<string>, cards: Card[]) => cards.filter((c) => isKnown(known, c.word.es)).length
+
+function Bar({ value, of, light }: { value: number; of: number; light?: boolean }) {
+  return (
+    <span aria-hidden className="block h-2 rounded-full overflow-hidden" style={{ background: light ? "#fff" : "#dbe5f3" }}>
+      <span className="block h-full rounded-full" style={{ width: `${of ? (value / of) * 100 : 0}%`, background: "#15803d" }} />
+    </span>
+  )
+}
+
+/** One section's flashcards, for its country page. */
+export function SectionCards({ group }: { group: Group }) {
+  const known = useKnownCards()
+  const [open, setOpen] = useState(false)
+  const cards = groupDeck(group)
+  const n = countKnown(known, cards)
+  return (
+    <>
+      <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-6 flex w-full items-center gap-3 rounded-2xl p-4 text-left text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#e3eefc" }}>
+        <span className="text-3xl leading-none" aria-hidden>🃏</span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-lg font-extrabold leading-tight">{group.title} flashcards</span>
+          <span className="block text-sm font-semibold text-gray-700 mb-1.5">You know {n} of {cards.length}</span>
+          <Bar value={n} of={cards.length} light />
+        </span>
+        <span aria-hidden className="text-xl font-black text-gray-700">›</span>
+      </button>
+      {open && <CardSession deck={{ title: group.title, cards }} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 export default function VocabCardsView({ groups }: { groups: Group[] }) {
   const store = useComprehension()
   const [deck, setDeck] = useState<Deck | null>(null)
   const weak = weakWords(store)
+  const known = useKnownCards()
+  const everything = groups.map(groupDeck)
+  const total = everything.reduce((n, d) => n + d.length, 0)
+  const totalKnown = everything.reduce((n, d) => n + countKnown(known, d), 0)
   const line = "w-full min-h-[56px] px-4 py-2 flex items-center gap-3 text-left active:bg-gray-100"
   const row = "w-full min-h-[64px] mb-2 px-4 py-3 rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform"
 
   return (
     <div className="px-4 pt-4 pb-28 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
+      <div className="rounded-2xl bg-white px-4 py-3.5 mb-3" style={{ border: "1px solid #dfe7f3" }} data-testid="cards-total">
+        <p className="mb-2"><span className="text-2xl font-black">{totalKnown}</span> <span className="font-bold text-gray-700">of {total} cards you know</span></p>
+        <Bar value={totalKnown} of={total} />
+      </div>
       {weak.length > 0 && (
         <button className={row} style={{ background: "#fff7e0" }} onClick={() => setDeck({ title: "Words to practice", cards: weak })}>
           <span className="flex-1"><span className="block font-black">Words to practice</span><span className="block text-sm text-gray-700">The ones you&apos;ve missed</span></span>
@@ -67,9 +108,14 @@ export default function VocabCardsView({ groups }: { groups: Group[] }) {
 
       {groups.map((g) => {
         const all = groupDeck(g)
+        const n = countKnown(known, all)
         return (
           <section key={g.title} className="mt-6" aria-label={g.title}>
-            <h2 className="font-black text-lg mb-2">{g.flag} {g.title}</h2>
+            <div className="flex items-baseline gap-2">
+              <h2 className="flex-1 font-black text-lg">{g.flag} {g.title}</h2>
+              <span className="text-sm font-bold text-gray-700">{n === all.length ? "All done ✓" : `${n} of ${all.length}`}</span>
+            </div>
+            <div className="mt-1.5 mb-3"><Bar value={n} of={all.length} /></div>
             <div className="rounded-2xl bg-white overflow-hidden" style={{ border: "1px solid #dfe7f3" }}>
               {g.songs.length > 1 && (
                 <button className={line} style={{ background: "#e3eefc" }} onClick={() => setDeck({ title: g.title, cards: all })}>
@@ -82,7 +128,7 @@ export default function VocabCardsView({ groups }: { groups: Group[] }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/images/backgrounds/song-${s.number}.webp`} alt="" loading="lazy" className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
                   <span className="flex-1 min-w-0 font-bold truncate">{s.title}</span>
-                  <span className="text-sm font-semibold text-gray-700">{deckOf(s.number).length} cards</span>
+                  <span className="text-sm font-semibold text-gray-700">{countKnown(known, deckOf(s.number))} of {deckOf(s.number).length}</span>
                 </button>
               ))}
             </div>
@@ -96,7 +142,13 @@ export default function VocabCardsView({ groups }: { groups: Group[] }) {
 }
 
 function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
-  const [cards, setCards] = useState(() => shuffle(deck.cards))
+  const known = useKnownCards()
+  // Cards not known yet come first.
+  const deal = (list: Card[]) => {
+    const mixed = shuffle(list)
+    return [...mixed.filter((c) => !isKnown(known, c.word.es)), ...mixed.filter((c) => isKnown(known, c.word.es))]
+  }
+  const [cards, setCards] = useState(() => deal(deck.cards))
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [englishFirst, setEnglishFirst] = useState(false)
@@ -111,14 +163,15 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   useEffect(() => () => { if (canSpeak()) speechSynthesis.cancel() }, [])
 
   const start = (list: Card[]) => {
-    setCards(shuffle(list))
+    setCards(deal(list))
     setAgain([])
     setIndex(0)
     setFlipped(false)
   }
   const rate = (knew: boolean) => {
-    // "Still learning" adds the word to the practice list. "I know it" records
-    // nothing: only a Recall Test can show a word is learned.
+    // Counts toward this deck's progress. "Still learning" also adds the word to
+    // the practice list; only a Recall Test can show it is learned there.
+    setCardKnown(card.word.es, knew)
     if (!knew) {
       recordAnswer(card.song, card.word, false)
       setAgain((a) => [...a, card])
@@ -175,6 +228,8 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
               <img src="/images/me-bunny.svg" alt="" className="w-24 h-24 object-contain" />
               <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-black mt-3 outline-none text-gray-900">You knew {cards.length - again.length} of {cards.length}</h2>
               <p className="text-gray-700 mt-1">{again.length ? "The rest are saved in My words." : "¡Excelente!"}</p>
+              <p className="font-bold text-gray-900 mt-4">{deck.title}: you know {countKnown(known, deck.cards)} of {deck.cards.length}</p>
+              <div className="w-56 mt-2"><Bar value={countKnown(known, deck.cards)} of={deck.cards.length} light /></div>
             </div>
             {again.length > 0 && <button onClick={() => start(again)} className={`${big} w-full text-white mb-1`} style={{ background: "#0A75D3" }}>Go again with {again.length === 1 ? "that word" : `those ${again.length}`}</button>}
             <button onClick={onClose} className={`${big} w-full ${again.length ? "text-gray-700" : "text-white"}`} style={again.length ? undefined : { background: "#0A75D3" }}>Done</button>

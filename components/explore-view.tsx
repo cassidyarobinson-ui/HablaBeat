@@ -11,19 +11,9 @@ export type Stop = {
   done: number
 }
 
-/** Stops open in order: up to the furthest one played, plus the next one once
- *  a stop is finished. Every song stays playable from All songs. */
-export function openStops(stops: Stop[]): boolean[] {
-  const furthest = stops.reduce((max, s, i) => (s.done > 0 ? i : max), 0)
-  return stops.map((_, i) => i <= furthest || (stops[i - 1].done === stops[i - 1].songs.length))
-}
-
 const NOTE = "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
 const Note = ({ color }: { color: string }) => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={NOTE} /></svg>
-)
-const Lock = ({ size = 14 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="#64748b" aria-hidden className="inline-block shrink-0"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2.5 0h5V7a2.5 2.5 0 0 0-5 0v3Z" /></svg>
 )
 const Check = () => <span aria-hidden className="font-black text-green-700">✓</span>
 
@@ -49,22 +39,19 @@ type Props = {
   onFavorite: (song: number) => void
   onBunny: (at: { x: number; y: number }) => void
   onMap: () => void
+  /** This section's flashcards. */
+  cards: React.ReactNode
   more: { icon: string; label: string; onClick: () => void }[]
 }
 
 export default function ExploreView(p: Props) {
   const { stops, index } = p
   const stop = stops[index]
-  const open = openStops(stops)
-  const isOpen = open[index]
   const finished = stop.done === stop.songs.length
   const played = (n: number) => p.playedSongs.has(n)
   const next = stop.songs.find((s) => !played(s.number))
-  const current = !isOpen ? null : stop.songs.find((s) => s.number === p.picked) ?? next ?? null
+  const current = stop.songs.find((s) => s.number === p.picked) ?? next ?? null
   const shown = current ?? stop.songs[0]
-  // Where to send someone who is looking at a locked stop.
-  const goTo = Math.max(0, stops.findIndex((s, i) => open[i] && s.done < s.songs.length))
-
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const box = strip.current
@@ -105,7 +92,7 @@ export default function ExploreView(p: Props) {
                 <span>
                   <span className="block whitespace-nowrap font-extrabold leading-tight">{s.country}</span>
                   <span className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-slate-600">
-                    {done ? <><Check /> Done</> : !open[i] ? <><Lock /> {open[i - 1] ? "Next" : "Locked"}</> : i === index ? <><span aria-hidden className="text-xs">📍</span> Active</> : `${s.done} of ${s.songs.length}`}
+                    {done ? <><Check /> Done</> : i === index ? <><span aria-hidden className="text-xs">📍</span> Active</> : s.done > 0 ? `${s.done} of ${s.songs.length}` : `${s.songs.length} ${s.songs.length === 1 ? "song" : "songs"}`}
                   </span>
                 </span>
               </button>
@@ -126,10 +113,10 @@ export default function ExploreView(p: Props) {
             <img src={`/images/backgrounds/song-${shown.number}.webp`} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 60%" }} />
             <div className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.78) 55%,rgba(255,255,255,0) 100%)" }} />
             <div className="relative px-5 pt-5">
-              <h1 className="pr-24 text-3xl font-black uppercase leading-none tracking-tight">{stop.country}</h1>
+              <h1 className="text-3xl font-black uppercase leading-none tracking-tight">{stop.country}</h1>
               <p className="mt-1.5 text-lg font-semibold">{stop.flag} Stop {index + 1}: {stop.place}</p>
             </div>
-            <button onClick={p.onMap} className="absolute right-4 top-4 flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 font-extrabold active:scale-95 transition-transform" style={{ boxShadow: "0 2px 8px rgba(15,23,42,.2)" }}><span aria-hidden>🗺️</span> Map</button>
+            <button onClick={p.onMap} className="absolute bottom-4 left-4 flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 font-extrabold active:scale-95 transition-transform" style={{ boxShadow: "0 2px 8px rgba(15,23,42,.2)" }}><span aria-hidden>🗺️</span> Map</button>
             {!p.bunnyHidden && (
               <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -182,48 +169,34 @@ export default function ExploreView(p: Props) {
                     <span className="relative z-[1] ml-2.5 bg-white py-0.5"><Note color="#64748b" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg font-extrabold leading-tight">{i + 1}. {s.title}</span>
-                      <span className="flex items-center gap-1.5 text-slate-600">{done ? <><Check /> Completed</> : !isOpen ? <><Lock /> Locked</> : p.topics[s.number]}</span>
+                      <span className="flex items-center gap-1.5 text-slate-600">{done ? <><Check /> Completed</> : p.topics[s.number]}</span>
                     </span>
                   </>
                 )
                 return (
                   <li key={s.number} className="relative pb-5">
                     {rail}
-                    {isOpen ? (
                       <button onClick={() => p.onPick(s.number)} className="flex min-h-[48px] w-full items-center gap-3 text-left active:scale-[.98] transition-transform">
                         {text}
                         {done && <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-green-700 text-lg font-black text-white">✓</span>}
                       </button>
-                    ) : <div className="flex min-h-[48px] items-center gap-3">{text}<Lock size={28} /></div>}
                   </li>
                 )
               })}
-              {/* The bonus game, open once every song here is done */}
+              {/* The bonus game */}
               <li>
-                {finished ? (
-                  <button onClick={p.onExplorer} className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl text-left active:scale-[.98] transition-transform">
-                    <span className="ml-2.5 text-2xl leading-none" aria-hidden>🌍</span>
-                    <span className="flex-1"><span className="block text-lg font-extrabold leading-tight">{stop.songs.length + 1}. {stop.place} Explorer</span><span className="text-slate-600">Bonus game unlocked</span></span>
-                    <span className="rounded-full px-4 py-2.5 font-extrabold text-white" style={{ background: "#0A75D3" }}>Play</span>
-                  </button>
-                ) : (
-                  <div className="flex min-h-[48px] items-center gap-3">
-                    <span className="relative z-[1] ml-2.5 bg-white py-0.5"><Note color="#64748b" /></span>
-                    <span className="flex-1"><span className="block text-lg font-extrabold leading-tight">{stop.songs.length + 1}. {stop.place} Explorer</span><span className="flex items-center gap-1.5 text-slate-600"><Lock /> {isOpen && stop.done === stop.songs.length - 1 ? "Locked • Next" : "Locked"}</span></span>
-                    <Lock size={28} />
-                  </div>
-                )}
+                <button onClick={p.onExplorer} className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl text-left active:scale-[.98] transition-transform">
+                  <span className="ml-2.5 text-2xl leading-none" aria-hidden>🌍</span>
+                  <span className="flex-1"><span className="block text-lg font-extrabold leading-tight">{stop.songs.length + 1}. {stop.place} Explorer</span><span className="text-slate-600">Bonus game</span></span>
+                  <span className="rounded-full px-4 py-2.5 font-extrabold" style={{ background: "#e6f1fd", color: "#0A5CA8" }}>Play</span>
+                </button>
               </li>
             </ol>
 
+            {p.cards}
+
             {finished && stops[index + 1] && (
               <button onClick={() => p.onStop(index + 1, "left")} className="mt-5 min-h-[54px] w-full rounded-2xl text-lg font-extrabold text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}>Next stop: {stops[index + 1].country} {stops[index + 1].flag}</button>
-            )}
-            {!isOpen && (
-              <div className="mt-5 rounded-2xl p-4 text-center" style={{ background: "#eef4fd" }}>
-                <p className="font-semibold">Finish {stops[index - 1].country} to open this stop. You can play any song now from All songs.</p>
-                <button onClick={() => p.onStop(goTo, "right")} className="mt-3 min-h-[52px] w-full rounded-2xl text-lg font-extrabold text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}>Go to {stops[goTo].country}</button>
-              </div>
             )}
           </div>
         </article>

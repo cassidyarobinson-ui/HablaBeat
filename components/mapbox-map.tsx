@@ -44,15 +44,15 @@ const MAP_NODES: {
 const NOUN_NODES = MAP_NODES.filter(n => n.category === "nouns")
 const VERB_NODES = MAP_NODES.filter(n => n.category === "verbs")
 
-export type MapStop = { flag: string; state: "done" | "active" | "open" | "locked"; status: string }
+export type MapStop = { done: boolean; status: string }
 
 // Neighbours in Central America sit too close to tap, so their pins are nudged
 // apart, into open sea where there is some. [right, down] in pixels.
 type Nudges = Record<string, [number, number]>
 const PHONE_NUDGE: Nudges = {
-  "body-world": [-26, -12], "roles-world": [-55, 45], "pets-syllables": [16, -19], "places": [-8, 46],
-  "numbers": [-41, 90], "numbers-time": [16, 24], "foods": [-8, -27], "colors": [-12, 28], "feelings": [0, -41],
-  "ar-verbs": [-12, 6], "er-verbs": [22, -4], "ir-verbs": [-14, 4], "preterite": [-8, 14], "conditional": [14, -4], "advanced": [-2, 12],
+  "body-world": [-26, -12], "roles-world": [-55, 62], "pets-syllables": [16, -19], "places": [-8, 62],
+  "numbers": [-41, 126], "numbers-time": [18, 42], "foods": [-8, -27], "colors": [-12, 28], "feelings": [0, -41],
+  "ar-verbs": [-12, 6], "er-verbs": [22, -4], "ir-verbs": [-14, 4], "preterite": [-8, 14], "conditional": [14, -4], "advanced": [-20, 12],
 }
 const WIDE_NUDGE: Nudges = {
   "body-world": [-20, -10], "roles-world": [-60, 60], "pets-syllables": [25, -30], "places": [20, 40],
@@ -63,27 +63,23 @@ const WIDE_NUDGE: Nudges = {
 const PIN_CSS = `
   .hb-pin { cursor: pointer; background: none; border: 0; padding: 0; font-family: inherit; z-index: 10; }
   .hb-pin.is-picked, .hb-pin:hover, .hb-pin:focus-visible { z-index: 100; }
-  .hb-pin[data-state=active] { z-index: 20; }
+  .hb-pin.is-here { z-index: 20; }
   .hb-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; transform-origin: 50% 100%; transition: transform .2s ease; }
   .hb-pin.is-picked .hb-in { transform: scale(1.5); }
   @media (hover: hover) { .hb-pin:hover .hb-in { transform: scale(1.2); } }
   .hb-pin:active .hb-in { transform: scale(.94); }
-  .hb-dot { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; line-height: 1; background: #fff; border: 3px solid #94a3b8; box-shadow: 0 3px 8px rgba(15,23,42,.25); }
-  .hb-pin[data-state=done] .hb-dot { border-color: #15803d; }
-  .hb-pin[data-state=open] .hb-dot { border-color: #0A75D3; }
-  .hb-pin[data-state=active] .hb-dot { border-color: #f59e42; background: #fff4e6; box-shadow: 0 0 0 5px rgba(245,158,66,.4), 0 3px 8px rgba(15,23,42,.25); }
-  .hb-pin[data-state=locked] .hb-flag { opacity: .55; }
-  .hb-pin.is-picked .hb-dot { border-color: #fbbf24; }
+  .hb-dot { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; line-height: 1; background: #fff; border: 3px solid var(--pin); box-shadow: 0 3px 10px rgba(15,23,42,.2); }
+  .hb-pin.is-here .hb-dot { box-shadow: 0 0 0 5px rgba(251,191,36,.55), 0 3px 10px rgba(15,23,42,.2); }
+  .hb-pin.is-picked .hb-dot, .hb-pin.is-picked .hb-name { border-color: #fbbf24; }
+  .hb-letter { font-weight: 900; }
   .hb-badge { position: absolute; right: -7px; bottom: -5px; min-width: 21px; height: 21px; border-radius: 11px; display: grid; place-items: center; font-size: 11px; font-weight: 900; color: #fff; background: #15803d; border: 2px solid #fff; }
-  .hb-pin[data-state=locked] .hb-badge { background: #e2e8f0; }
-  .hb-name { background: #fff; color: #0f172a; border-radius: 7px; padding: 2px 6px; font-size: 12px; font-weight: 800; line-height: 1.15; white-space: nowrap; box-shadow: 0 1px 4px rgba(15,23,42,.25); }
+  .hb-name { background: #fff; color: #1e293b; border: 2px solid var(--pin); border-radius: 9px; padding: 2px 5px; font-size: 10.5px; font-weight: 900; line-height: 1.15; letter-spacing: .04em; text-transform: uppercase; text-align: center; white-space: nowrap; box-shadow: 0 2px 6px rgba(15,23,42,.15); }
+  .hb-country { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #475569; }
   .hb-bunny { position: absolute; top: -40px; left: 50%; width: 42px; height: 42px; margin-left: -21px; pointer-events: none; }
-  .hb-topic { display: none; }
-  @media (max-width: 767px) { .maplibregl-ctrl-top-right { top: 64px; } }
   @media (min-width: 768px) {
-    .hb-dot { width: 58px; height: 58px; font-size: 32px; }
-    .hb-name { font-size: 14px; padding: 3px 9px; text-align: center; }
-    .hb-topic { display: block; font-size: 12px; font-weight: 600; color: #475569; }
+    .hb-dot { width: 56px; height: 56px; font-size: 27px; }
+    .hb-name { font-size: 14px; padding: 3px 10px; }
+    .hb-country { font-size: 12px; }
   }
 `
 
@@ -114,11 +110,14 @@ function computeBounds(nodes: typeof MAP_NODES): [[number, number], [number, num
 function getBoundsPadding(region: "nouns" | "verbs") {
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768
   return isMobile
-    ? { top: 135, right: 46, bottom: region === "nouns" ? 240 : 168, left: 46 }
-    : { top: 160, right: 120, bottom: region === "nouns" ? 225 : 165, left: 120 }
+    ? { top: 95, right: 48, bottom: region === "nouns" ? 300 : 205, left: 44 }
+    : { top: 105, right: 160, bottom: region === "nouns" ? 170 : 90, left: 120 }
 }
 
-const REGIONS = { nouns: "North & Central", verbs: "South America" } as const
+const REGIONS = {
+  nouns: { label: "🌎 Nouns", where: "North & Central America", color: "#2090f0" },
+  verbs: { label: "🌍 Verbs", where: "South America", color: "#7020a0" },
+} as const
 
 export default function MapboxMap({ stops, currentId, onSelectSection, openSectionId, onHoverSound, flyToSectionId }: MapboxMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -378,9 +377,8 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
       attributionControl: false,
     })
 
-// Phones pinch to zoom; the buttons would only cover the map.
-    if (window.innerWidth >= 768) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right")
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left")
 
     mapRef.current = map
 
@@ -392,13 +390,15 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
         const el = document.createElement("button")
         el.type = "button"
         el.className = "hb-pin"
-        el.dataset.state = stop.state
-        el.setAttribute("aria-label", `${node.country}, ${node.label}, ${stop.status}`)
-        const badge = stop.state === "done" ? "✓" : stop.state === "locked" ? "🔒" : ""
+        const here = node.sectionId === currentId
+        el.classList.toggle("is-here", here)
+        el.style.setProperty("--pin", node.bgColor || "#7B1FA2")
+        el.setAttribute("aria-label", `${node.label}, ${node.country}, ${stop.status}`)
+        const icon = node.verbLetter ? `<span class="hb-letter" style="color:${node.verbStyle?.color}">${node.verbLetter}</span>` : node.icon
         el.innerHTML = `<span class="hb-in">
-          ${stop.state === "active" ? '<img class="hb-bunny" src="/images/me-bunny.svg" alt="">' : ""}
-          <span class="hb-dot"><span class="hb-flag">${stop.flag}</span>${badge ? `<span class="hb-badge">${badge}</span>` : ""}</span>
-          <span class="hb-name">${node.country === "Dominican Republic" && phone ? "Dominican Rep." : node.country}<span class="hb-topic">${node.label}</span></span>
+          ${here ? '<img class="hb-bunny" src="/images/me-bunny.svg" alt="">' : ""}
+          <span class="hb-dot"${node.verbLetter ? ` style="background:${node.verbStyle?.bg}"` : ""}>${icon}${stop.done ? '<span class="hb-badge">✓</span>' : ""}</span>
+          <span class="hb-name">${node.label}<span class="hb-country">${node.country === "Dominican Republic" && phone ? "Dominican Rep." : node.country}</span></span>
         </span>`
         el.addEventListener("mouseenter", () => onHoverSoundRef.current?.())
         el.addEventListener("click", () => zoomAndOpen(node))
@@ -429,7 +429,7 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
       {selectedIndex >= 0 && (
         <div style={{
           position: "absolute",
-          top: 76,
+          top: 16,
           left: "50%",
           transform: "translateX(-50%)",
           background: "white",
@@ -453,12 +453,18 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
       )}
 
       {/* Which half of the Americas */}
-      <div role="group" aria-label="Part of the map" className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 rounded-full bg-white p-1" style={{ boxShadow: "0 3px 12px rgba(15,23,42,.2)" }}>
-        {(["nouns", "verbs"] as const).map((region) => (
-          <button key={region} onClick={() => flyTo(region)} aria-pressed={activeRegion === region}
-            className="min-h-[44px] whitespace-nowrap rounded-full px-4 text-sm font-extrabold transition-colors"
-            style={activeRegion === region ? { background: "#0A75D3", color: "#fff" } : { color: "#334155" }}>{REGIONS[region]}</button>
-        ))}
+      <div role="group" aria-label="Part of the map" className="absolute right-3 z-10 flex flex-col gap-1.5" style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)" }}>
+        {(["nouns", "verbs"] as const).map((region) => {
+          const r = REGIONS[region], on = activeRegion === region
+          return (
+            <button key={region} onClick={() => flyTo(region)} aria-pressed={on}
+              className="min-h-[46px] rounded-xl bg-white px-3 text-center leading-tight text-slate-800 active:scale-95 transition-transform"
+              style={{ border: `${on ? 3 : 2}px solid ${r.color}`, boxShadow: "0 3px 12px rgba(15,23,42,.16)" }}>
+              <span className="block text-[13px] font-black uppercase tracking-wider">{r.label}</span>
+              <span className="block text-[11px] font-bold text-slate-600">{r.where}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
