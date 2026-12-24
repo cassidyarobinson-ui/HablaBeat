@@ -77,7 +77,7 @@ export function SectionCards({ group }: { group: Group }) {
   )
 }
 
-export default function VocabCardsView({ groups }: { groups: Group[] }) {
+export default function VocabCardsView({ groups, onMyWords }: { groups: Group[]; onMyWords: () => void }) {
   const store = useComprehension()
   const [deck, setDeck] = useState<Deck | null>(null)
   const weak = weakWords(store)
@@ -94,6 +94,10 @@ export default function VocabCardsView({ groups }: { groups: Group[] }) {
         <p className="mb-2"><span className="text-2xl font-black">{totalKnown}</span> <span className="font-bold text-gray-700">of {total} cards you know</span></p>
         <Bar value={totalKnown} of={total} />
       </div>
+      <button className={row} style={{ background: "#fff", border: "1px solid #dfe7f3" }} onClick={onMyWords}>
+        <span className="flex-1"><span className="block font-black">My words</span><span className="block text-sm text-gray-700">{store.later.length > 0 ? `${store.later.length} ${store.later.length === 1 ? "test" : "tests"} saved for later` : "Your test results for each song"}</span></span>
+        <span aria-hidden className="text-xl font-black text-gray-700">›</span>
+      </button>
       {weak.length > 0 && (
         <button className={row} style={{ background: "#fff7e0" }} onClick={() => setDeck({ title: "Words to practice", cards: weak })}>
           <span className="flex-1"><span className="block font-black">Words to practice</span><span className="block text-sm text-gray-700">The ones you&apos;ve missed</span></span>

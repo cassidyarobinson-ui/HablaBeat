@@ -41,7 +41,7 @@ type Props = {
   onMap: () => void
   /** This section's flashcards. */
   cards: React.ReactNode
-  more: { icon: string; label: string; onClick: () => void }[]
+  onPad: () => void
 }
 
 export default function ExploreView(p: Props) {
@@ -103,7 +103,7 @@ export default function ExploreView(p: Props) {
 
       <div className="mx-auto max-w-md px-4 lg:max-w-5xl">
         <article key={stop.id} onAnimationEnd={(e) => { if (e.target === e.currentTarget) p.onSlideEnd() }}
-          className={`overflow-hidden rounded-3xl bg-white lg:grid lg:grid-cols-2 ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
+          className={`overflow-hidden rounded-3xl bg-white lg:grid lg:grid-cols-[4fr_5fr] ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
           style={{ boxShadow: "0 10px 30px rgba(15,23,42,.12)" }}>
           {/* Picture */}
           <div className="relative h-60 lg:h-full lg:min-h-[600px]" style={{ touchAction: "pan-y" }}
@@ -129,10 +129,11 @@ export default function ExploreView(p: Props) {
           {/* Songs */}
           <div className="px-5 pb-6 pt-5 lg:px-8 lg:py-8">
             <p className="text-sm font-bold uppercase tracking-wide text-slate-600">Topic • {p.topics[shown.number]}</p>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
               <h2 className="text-[1.75rem] font-black leading-tight">{shown.title}</h2>
               <button onClick={() => p.onFavorite(shown.number)} aria-pressed={p.favorites.has(shown.number)} aria-label="Favorite"
                 className="grid h-11 w-11 shrink-0 place-items-center text-2xl active:scale-90 transition-transform">{p.favorites.has(shown.number) ? "🌟" : "☆"}</button>
+              <button onClick={p.onPad} className="min-h-[44px] whitespace-nowrap rounded-xl bg-slate-50 px-3 text-sm font-semibold text-slate-700 active:scale-95 transition-transform" style={{ border: "1px solid #b8c2d0" }}><span aria-hidden>⚙️</span> Connect dance pad <span aria-hidden>🕺</span></button>
             </div>
 
             <h3 className="mb-3 mt-3 text-lg font-extrabold">Songs at this stop</h3>
@@ -200,14 +201,6 @@ export default function ExploreView(p: Props) {
             )}
           </div>
         </article>
-
-        <div className="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {p.more.map((m) => (
-            <button key={m.label} onClick={m.onClick} className="flex min-h-[54px] items-center gap-2.5 rounded-2xl bg-white px-4 text-left font-bold active:scale-95 transition-transform" style={{ border: "1px solid #d5dce6" }}>
-              <span className="text-xl" aria-hidden>{m.icon}</span>{m.label}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   )

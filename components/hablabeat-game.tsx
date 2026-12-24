@@ -1671,10 +1671,11 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
-  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "favorites" | "words" | "all" | "cards" | "pad">("dashboard")
+  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "words" | "all" | "cards" | "pad">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
   const [allScores, setAllScores] = useState(false)
+  const [allFavorites, setAllFavorites] = useState(false)
   const [showFavorites, setShowFavorites] = useState(false)
   // Daily time-on-app tracking (Progress chart). Map of YYYY-MM-DD → seconds.
   const [dailyTimeSeconds, setDailyTimeSeconds] = useState<Record<string, number>>({})
@@ -3519,14 +3520,14 @@ export default function HablaBeat() {
   }
 
   // ── FULLSCREEN TABS — Passport / Favorites and lists ──────────────────────
-  if (currentView === "songs" && (homeView === "passport" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
+  if (currentView === "songs" && (homeView === "passport" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
     const TabHeader = ({ title, tab }: { title: string; tab?: NavTab }) => (
       <>
       {tab && <BottomNav tab={tab} onChange={setHomeView} />}
       <div className="flex items-center px-4 pt-4 pb-3 gap-3 sticky top-0 z-10" style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
         {!tab && <button
-          onClick={() => setHomeView("dashboard")}
-          aria-label="Back to dashboard"
+          onClick={() => setHomeView(homeView === "words" ? "cards" : homeView === "all" ? "passport" : "dashboard")}
+          aria-label="Back"
           className="text-gray-900 active:scale-90 transition-all p-1 -ml-1">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M15 18l-6-6 6-6" />
@@ -3582,7 +3583,28 @@ export default function HablaBeat() {
                 </div>
               ))}
             </div>
-            <h2 className="text-lg font-black text-gray-900 mt-5 px-1">Stamps</h2>
+            <h2 className="text-lg font-black text-gray-900 mt-5 mb-2 px-1">Favorites</h2>
+            <div className="rounded-2xl bg-white overflow-hidden" data-testid="favorites" style={{ border: "1px solid #dfe7f3" }}>
+              {favoriteSongs.size === 0 && <p className="px-4 py-4 text-gray-700">Tap the ☆ next to a song title to keep it here.</p>}
+              {allSongs.filter((x) => favoriteSongs.has(x.number)).slice(0, allFavorites ? undefined : 5).map((x) => {
+                const cat = curriculumData.find((c) => c.sections.some((sec) => sec.songs.some((y: any) => y.number === x.number)))!
+                const sec = cat.sections.find((q) => q.songs.some((y: any) => y.number === x.number))!
+                return (
+                  <div key={x.number} className="flex items-center border-b border-gray-100">
+                    <button onClick={() => handlePlayDDR(x.id, cat.id, sec.id)} className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 pl-3 text-left active:bg-gray-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/images/backgrounds/song-${x.number}.webp`} alt="" loading="lazy" className="h-10 w-10 flex-shrink-0 rounded-xl object-cover" />
+                      <span className="min-w-0 flex-1"><span className="block truncate font-bold text-gray-900">{x.title}</span><span className="block truncate text-sm text-gray-700">{(sec as any).country}</span></span>
+                      <span aria-hidden className="font-black" style={{ color: "#0A75D3" }}>▶</span>
+                    </button>
+                    <button onClick={() => toggleFavorite(x.number)} aria-label={`Remove ${x.title} from Favorites`} className="grid h-12 w-12 flex-shrink-0 place-items-center text-xl">🌟</button>
+                  </div>
+                )
+              })}
+              {favoriteSongs.size > 5 && !allFavorites && <button onClick={() => setAllFavorites(true)} className="w-full min-h-[48px] border-b border-gray-100 font-bold text-gray-800">Show all {favoriteSongs.size}</button>}
+              <button onClick={() => { setHomeView("all"); window.scrollTo(0, 0) }} className="flex w-full min-h-[52px] items-center px-4 text-left font-bold active:bg-gray-100" style={{ color: "#0A5CA8" }}><span className="flex-1">See all {allSongs.length} songs</span><span aria-hidden>›</span></button>
+            </div>
+            <h2 className="text-lg font-black text-gray-900 mt-6 px-1">Stamps</h2>
             <p className="text-sm font-medium text-gray-700 mb-3 px-1">Finish every song in a country to earn its stamp.</p>
             <div className="grid grid-cols-3 gap-3">
               {countries.map(c => {
@@ -3772,6 +3794,7 @@ export default function HablaBeat() {
         <div className="min-h-screen" style={{ background: "#eef4fd" }}>
           <TabHeader title="Flashcards" tab="cards" />
           <VocabCardsView
+            onMyWords={() => { setHomeView("words"); window.scrollTo(0, 0) }}
             groups={curriculumData.flatMap((c) => c.sections.map((sec: any) => ({
               title: sec.title,
               flag: SONG_COUNTRY_MAP[sec.songs[0]?.number]?.flag ?? "",
@@ -3801,39 +3824,6 @@ export default function HablaBeat() {
               if (sec) handlePlayDDR((song as any).id, sec.catId, sec.id)
             }}
           />
-        </div>
-      )
-    }
-
-    // Favorites — full-page list
-    if (homeView === "favorites") {
-      return (
-        <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
-          <TabHeader title="Favorites" />
-          <div className="px-4 pt-4 pb-24 max-w-md mx-auto">
-            {favoriteSongs.size === 0 ? (
-              <p className="text-sm text-gray-500 py-12 text-center">No favorites yet — tap the ⭐ on a song page to add it.</p>
-            ) : (
-              <div className="space-y-2">
-                {Array.from(favoriteSongs).map(num => {
-                  const songInfo = curriculumData.flatMap(c => c.sections.flatMap(s => s.songs.map((sg: any) => ({ ...sg, secId: s.id, catId: c.id })))).find((s: any) => s.number === num)
-                  if (!songInfo) return null
-                  return (
-                    <button key={num} onClick={() => handlePlayDDR(songInfo.id, songInfo.catId, songInfo.secId)}
-                      className="w-full flex items-center gap-3 p-3 rounded-2xl text-left active:scale-[0.98] transition-all"
-                      style={{ background: "rgba(0,0,0,0.04)", border: "1px solid rgba(0,0,0,0.06)" }}>
-                      <span className="text-xl">⭐</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-black text-sm truncate text-gray-900">{songInfo.title}</div>
-                        <div className="text-[11px] text-gray-500 font-semibold">Song {num}</div>
-                      </div>
-                      {popHighScores[num] > 0 && <div className="text-[12px] font-black" style={{ color: "#f59e0b" }}>💰 {popHighScores[num]}</div>}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
         </div>
       )
     }
@@ -4013,12 +4003,7 @@ export default function HablaBeat() {
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
           onMap={() => setHomeView("map")}
           cards={<SectionCards key={missionSec.id} group={{ title: missionSec.title, flag: "", songs: missionSec.songs }} />}
-          more={[
-            { icon: "🎵", label: "All songs", onClick: () => setHomeView("all") },
-            { icon: "🧠", label: comprehension.later.length > 0 ? `My words (${comprehension.later.length})` : "My words", onClick: () => setHomeView("words") },
-            { icon: "⭐", label: "Favorites", onClick: () => setHomeView("favorites") },
-            { icon: "🕺", label: "Dance pad", onClick: () => setHomeView("pad") },
-          ]}
+          onPad={() => setHomeView("pad")}
         />
         <BottomNav tab="map" onChange={setHomeView} />
 
