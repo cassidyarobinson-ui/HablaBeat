@@ -1,5 +1,20 @@
 # HablaBeat for iPhone: release steps and phone checklist
 
+## Build on GitHub (no Mac needed)
+
+`.github/workflows/ios.yml` builds the app on a GitHub Mac.
+
+- Pushing to `claude/ios-cleanup` makes a test build: it opens the app in a simulated iPhone and saves a screenshot. Nothing goes to Apple.
+- Pushing to `ios-release` also uploads the app to App Store Connect. Test it with TestFlight, then submit it for review there. Raise the version number in Xcode's project file after each release; the build number goes up by itself.
+
+Uploading needs three repository secrets (GitHub → Settings → Secrets and variables → Actions):
+
+| Secret | What goes in it |
+| --- | --- |
+| `APPLE_KEY_ID` | Key ID from App Store Connect |
+| `APPLE_ISSUER_ID` | Issuer ID from the same page |
+| `APPLE_API_KEY` | Everything inside the downloaded `.p8` file |
+
 ## Build and measure (on a Mac with Xcode)
 
 ```bash

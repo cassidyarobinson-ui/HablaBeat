@@ -45,6 +45,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(Info.plist|icon)|ARCHIVE" || {
               grep -E "error:" "$RUNNER_TEMP/archive.log" | sort -u | head -8 | sed 's/^/::error::/'; exit 1; }
           APP="$RUNNER_TEMP/HablaBeat.xcarchive/Products/Applications/App.app"
+          [ -f "$APP/PrivacyInfo.xcprivacy" ] || { echo "::error::The privacy file is missing from the app"; exit 1; }
           V=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")
           B=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")
           (cd "$APP/.." && zip -qry "$RUNNER_TEMP/size.zip" App.app)
