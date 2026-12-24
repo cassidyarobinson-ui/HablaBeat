@@ -12,8 +12,9 @@ import { ChevronLeft, Play, Pause } from "lucide-react"
 import { translateWord } from "@/lib/spanish-dictionary"
 import Image from "next/image"
 import { getPointer, firePointerEffect, POINTER_KEYFRAMES } from "@/lib/pointers"
-import { useGamepad, type PadButton, type PadDirection, type PadMapping, loadPadMapping, savePadMapping, clearPadMapping } from "@/hooks/use-gamepad"
+import { useGamepad, type PadButton, type PadMapping, loadPadMapping } from "@/hooks/use-gamepad"
 import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
+import { getTvView, turnSideways } from "@/lib/tv-view"
 import PadSetup from "./pad-setup"
 import RecallTest from "./recall-test"
 import { SongLoader, useSongAudio } from "./song-loader"
@@ -347,9 +348,13 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   const [padConnected, setPadConnected] = useState(false)
   const [padMapping, setPadMapping] = useState<PadMapping | null>(null)
   const [calibrating, setCalibrating] = useState(false)
-  const calibrationSteps: PadDirection[] = ["left", "down", "up", "right"]
-  const [calibrationStep, setCalibrationStep] = useState(0)
-  const [calibrationData, setCalibrationData] = useState<Partial<PadMapping>>({})
+
+  // TV view: songs play sideways, and the app turns upright again after.
+  useEffect(() => {
+    if (!getTvView()) return
+    turnSideways(true)
+    return () => turnSideways(false)
+  }, [])
 
   // Load saved pad mapping on mount
   useEffect(() => {
@@ -933,27 +938,6 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     },
     onRawPress: (inputs) => {
       setPadConnected(true)
-      if (!calibrating) return
-      // During calibration, record the first raw input for the current step
-      if (inputs.length > 0) {
-        const direction = calibrationSteps[calibrationStep]
-        const newData = { ...calibrationData, [direction]: inputs[0] }
-        setCalibrationData(newData)
-        if (calibrationStep < calibrationSteps.length - 1) {
-          // Move to next step after a brief delay
-          setTimeout(() => setCalibrationStep(prev => prev + 1), 400)
-        } else {
-          // All steps done — save mapping
-          const mapping = newData as PadMapping
-          savePadMapping(mapping)
-          setPadMapping(mapping)
-          setTimeout(() => {
-            setCalibrating(false)
-            setCalibrationStep(0)
-            setCalibrationData({})
-          }, 500)
-        }
-      }
     },
     onRawInput: (info) => {
       setPadDebug(info)
@@ -1581,7 +1565,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
               <button onClick={resetGame} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Start over</button>
               <button onClick={() => setShowLoadout(true)} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Speed and arrows</button>
               {padConnected && (
-                <button onClick={() => { setCalibrationStep(0); setCalibrationData({}); setCalibrating(true) }} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Set up dance pad</button>
+                <button onClick={() => { setCalibrating(true) }} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Set up dance pad</button>
               )}
               <button onClick={onBack} className="w-full min-h-[48px] mt-2 rounded-full font-bold text-white/80">Quit song</button>
             </div>
@@ -1590,9 +1574,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       )}
 
       {calibrating && (
-        <PadSetup step={calibrationSteps[calibrationStep]} done={calibrationData} canReset={!!padMapping}
-          onCancel={() => setCalibrating(false)}
-          onReset={() => { clearPadMapping(); setPadMapping(null); setCalibrating(false) }} />
+        <PadSetup onClose={(m) => { setPadMapping(m); setCalibrating(false) }} />
       )}
 
       {/* Loadout overlay — shown when gear button tapped */}

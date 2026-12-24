@@ -1,6 +1,7 @@
 "use client"
 
 import { isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
+import { turnSideways } from "@/lib/tv-view"
 import { useComprehension } from "@/lib/songs/comprehension"
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
@@ -18,6 +19,7 @@ const SingModeView = dynamic(() => import("@/components/sing-mode-view"), { ssr:
 const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: false })
 const MyWordsView = dynamic(() => import("@/components/my-words-view"), { ssr: false })
 const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { ssr: false })
+const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr: false })
 const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
@@ -1619,6 +1621,8 @@ export default function HablaBeat() {
   const [showSplash, setShowSplash] = useState(true)
   const [splashFading, setSplashFading] = useState(false)
   const songFile = useSongFiles()
+  // The app is upright everywhere except songs in TV view.
+  useEffect(() => turnSideways(false), [])
   const comprehension = useComprehension()
   const [videoFailed, setVideoFailed] = useState(false)
 
@@ -1661,7 +1665,7 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
-  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites" | "words" | "all" | "cards">("dashboard")
+  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites" | "words" | "all" | "cards" | "pad">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
   const [showBestScores, setShowBestScores] = useState(false)
@@ -1817,7 +1821,8 @@ export default function HablaBeat() {
 
   // ── Gamepad / dance mat navigation on hub screens ──
   const navViews = ["songs", "coins", "dance", "song"] as const
-  const isOnHub = navViews.includes(currentView as any)
+  // Lists and the pad page handle their own input; a step there must not open a country.
+  const isOnHub = navViews.includes(currentView as any) && (currentView !== "songs" || homeView === "map" || homeView === "dashboard")
 
   const [danceLaunchPending, setDanceLaunchPending] = useState(false)
   const [danceArrowFlash, setDanceArrowFlash] = useState<"left" | "right" | null>(null)
@@ -3509,7 +3514,7 @@ export default function HablaBeat() {
   }
 
   // ── FULLSCREEN TABS — Passport / Progress / Favorites ──────────────────────
-  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards")) {
+  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
     const TabHeader = ({ title }: { title: string }) => (
       <div className="flex items-center px-4 pt-4 pb-3 gap-3 sticky top-0 z-10" style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
         <button
@@ -3729,6 +3734,16 @@ export default function HablaBeat() {
         <div className="min-h-screen" style={{ background: "#eef4fd" }}>
           <TabHeader title="My words" />
           <MyWordsView songs={allSongs} onCoins={(n) => setTotalVocabBank((prev) => prev + n)} onPickSong={() => setHomeView("all")} />
+        </div>
+      )
+    }
+
+    // Dance pad — check a pad and get on the TV
+    if (homeView === "pad") {
+      return (
+        <div className="min-h-screen" style={{ background: "#eef4fd" }}>
+          <TabHeader title="Dance pad" />
+          <DancePadView onPickSong={() => setHomeView("all")} />
         </div>
       )
     }
@@ -4338,6 +4353,11 @@ export default function HablaBeat() {
                 <span className="text-lg" aria-hidden>🃏</span>
                 <span className="flex-1 font-black text-gray-900">Vocab cards</span>
                 <span className="text-sm font-semibold text-gray-700">Flip and practice</span>
+              </button>
+              <button onClick={() => setHomeView("pad")} className="w-full mt-2 px-4 min-h-[56px] rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform" style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}>
+                <span className="text-lg" aria-hidden>🕺</span>
+                <span className="flex-1 font-black text-gray-900">Dance pad</span>
+                <span className="text-sm font-semibold text-gray-700">Play with your feet</span>
               </button>
               <div className="grid grid-cols-4 gap-2 mt-2">
                 {tile("passport", "📘", "Passport", () => setHomeView("passport"))}

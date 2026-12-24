@@ -70,3 +70,7 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 **Dance pad on iPhone (find out whether it works before promising it)**
 - [ ] Connect the pad (USB adapter or Bluetooth), start a song and step. If nothing happens, iOS doesn't recognize that pad.
 - [ ] Pause → Set up dance pad appears once a step is detected, and each arrow lands in the right lane.
+- [ ] Home → Dance pad: arrows light up as you step.
+- [ ] TV view on: a song turns sideways, and the app is upright again on Songs. Try it with Portrait Lock on too.
+- [ ] TV view off: turning the phone sideways never rotates the app, including right at launch.
+- [ ] On the TV, by HDMI adapter and by Screen Mirroring: steps feel in time with the music.

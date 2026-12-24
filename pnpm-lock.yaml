@@ -186,6 +186,9 @@ importers:
       '@capacitor/ios':
         specifier: ^8.3.4
         version: 8.3.4(@capacitor/core@8.3.4)
+      '@capacitor/screen-orientation':
+        specifier: ^8.0.3
+        version: 8.0.3(@capacitor/core@8.3.4)
       '@tailwindcss/postcss':
         specifier: ^4.1.9
         version: 4.1.18
@@ -239,6 +242,11 @@ packages:
     resolution: {integrity: sha512-XvvnPFWWP/gwwO811ue7nEBKSZqDCIB8hxGgWV6iXA7DSVLqMOEmQdfHj94kkVxof2wL9XWHypu3ayDULo7U5w==}
     peerDependencies:
       '@capacitor/core': ^8.3.0
+
+  '@capacitor/screen-orientation@8.0.3':
+    resolution: {integrity: sha512-o+gafustJ2ysI9Uno9qBqAdR6mHxNaqJ0nUiH3VMQ9/TgGBSu2cqEol0p99p3HGjilD6MdqRSnBnLqeOyUbu2Q==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
@@ -2302,6 +2310,10 @@ snapshots:
       '@capacitor/core': 8.3.4
 
   '@capacitor/ios@8.3.4(@capacitor/core@8.3.4)':
+    dependencies:
+      '@capacitor/core': 8.3.4
+
+  '@capacitor/screen-orientation@8.0.3(@capacitor/core@8.3.4)':
     dependencies:
       '@capacitor/core': 8.3.4
 

@@ -63,7 +63,7 @@ html, body {
 
 /* Force portrait orientation — show overlay when landscape */
 @media (orientation: landscape) and (max-height: 500px) {
-  body::after {
+  body:not(.tv-play)::after {
     content: "Please rotate your phone to portrait mode 📱";
     position: fixed;
     inset: 0;
