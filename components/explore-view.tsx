@@ -126,9 +126,10 @@ export default function ExploreView(p: Props) {
             <img src={`/images/backgrounds/song-${shown.number}.webp`} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 60%" }} />
             <div className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.78) 55%,rgba(255,255,255,0) 100%)" }} />
             <div className="relative px-5 pt-5">
-              <h1 className="text-3xl font-black uppercase leading-none tracking-tight">{stop.country}</h1>
+              <h1 className="pr-24 text-3xl font-black uppercase leading-none tracking-tight">{stop.country}</h1>
               <p className="mt-1.5 text-lg font-semibold">{stop.flag} Stop {index + 1}: {stop.place}</p>
             </div>
+            <button onClick={p.onMap} className="absolute right-4 top-4 flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 font-extrabold active:scale-95 transition-transform" style={{ boxShadow: "0 2px 8px rgba(15,23,42,.2)" }}><span aria-hidden>🗺️</span> Map</button>
             {!p.bunnyHidden && (
               <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -227,9 +228,9 @@ export default function ExploreView(p: Props) {
           </div>
         </article>
 
-        <div className="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-5">
-          {[...p.more, { icon: "🌎", label: "Map", onClick: p.onMap }].map((m) => (
-            <button key={m.label} onClick={m.onClick} className="flex min-h-[54px] items-center gap-2.5 rounded-2xl bg-white px-4 text-left font-bold active:scale-95 transition-transform last:odd:col-span-2 lg:last:odd:col-span-1" style={{ border: "1px solid #d5dce6" }}>
+        <div className="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {p.more.map((m) => (
+            <button key={m.label} onClick={m.onClick} className="flex min-h-[54px] items-center gap-2.5 rounded-2xl bg-white px-4 text-left font-bold active:scale-95 transition-transform" style={{ border: "1px solid #d5dce6" }}>
               <span className="text-xl" aria-hidden>{m.icon}</span>{m.label}
             </button>
           ))}

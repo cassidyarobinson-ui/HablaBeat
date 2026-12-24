@@ -19,34 +19,79 @@ const MAP_NODES: {
   bgColor?: string
 }[] = [
   // Nouns — ordered by song number (1→24), positioned for mobile readability
-  { sectionId: "alphabet-vowels", label: "Alphabet", country: "Mexico", icon: "✏️", lat: 22.0, lng: -96.0, category: "nouns", bgColor: "#a020b0" },
-  { sectionId: "body-world", label: "Body", country: "Guatemala", icon: "🖐️", lat: 17.0, lng: -93.0, category: "nouns", bgColor: "#2090f0" },
-  { sectionId: "roles-world", label: "Roles", country: "El Salvador", icon: "👨‍🌾", lat: 13.5, lng: -90.5, category: "nouns", bgColor: "#50b050" },
-  { sectionId: "pets-syllables", label: "Pet", country: "Honduras", icon: "🐕", lat: 15.8, lng: -84.0, category: "nouns", bgColor: "#f06090" },
-  { sectionId: "places", label: "Travel", country: "Nicaragua", icon: "🌴", lat: 12.5, lng: -86.0, category: "nouns", bgColor: "#e03030" },
-  { sectionId: "numbers", label: "Numbers", country: "Costa Rica", icon: "🎲", lat: 9.5, lng: -82.0, category: "nouns", bgColor: "#8020a0" },
-  { sectionId: "numbers-time", label: "Time", country: "Panama", icon: "🕐", lat: 8.0, lng: -77.0, category: "nouns", bgColor: "#1060c0" },
-  { sectionId: "foods", label: "Food", country: "Cuba", icon: "🌮", lat: 22.0, lng: -79.5, category: "nouns", bgColor: "#40a040" },
-  { sectionId: "colors", label: "Colors", country: "Dominican Republic", icon: "🌈", lat: 19.5, lng: -72.5, category: "nouns", bgColor: "#f09000" },
-  { sectionId: "feelings", label: "Feelings", country: "Puerto Rico", icon: "💖", lat: 18.5, lng: -66.5, category: "nouns", bgColor: "#00c0d0" },
+  { sectionId: "alphabet-vowels", label: "Alphabet", country: "Mexico", icon: "✏️", lat: 23.6, lng: -102.5, category: "nouns", bgColor: "#a020b0" },
+  { sectionId: "body-world", label: "Body", country: "Guatemala", icon: "🖐️", lat: 15.7, lng: -90.3, category: "nouns", bgColor: "#2090f0" },
+  { sectionId: "roles-world", label: "Roles", country: "El Salvador", icon: "👨‍🌾", lat: 13.7, lng: -88.9, category: "nouns", bgColor: "#50b050" },
+  { sectionId: "pets-syllables", label: "Pet", country: "Honduras", icon: "🐕", lat: 14.8, lng: -86.6, category: "nouns", bgColor: "#f06090" },
+  { sectionId: "places", label: "Travel", country: "Nicaragua", icon: "🌴", lat: 12.9, lng: -85.2, category: "nouns", bgColor: "#e03030" },
+  { sectionId: "numbers", label: "Numbers", country: "Costa Rica", icon: "🎲", lat: 9.9, lng: -84.1, category: "nouns", bgColor: "#8020a0" },
+  { sectionId: "numbers-time", label: "Time", country: "Panama", icon: "🕐", lat: 8.5, lng: -80.1, category: "nouns", bgColor: "#1060c0" },
+  { sectionId: "foods", label: "Food", country: "Cuba", icon: "🌮", lat: 21.9, lng: -78.9, category: "nouns", bgColor: "#40a040" },
+  { sectionId: "colors", label: "Colors", country: "Dominican Republic", icon: "🌈", lat: 18.9, lng: -70.5, category: "nouns", bgColor: "#f09000" },
+  { sectionId: "feelings", label: "Feelings", country: "Puerto Rico", icon: "💖", lat: 18.2, lng: -66.4, category: "nouns", bgColor: "#00c0d0" },
   // Verbs — South America, spread for mobile readability
-  { sectionId: "ar-verbs", label: "AR Verbs", country: "Colombia", icon: "", lat: 5.0, lng: -73.0, category: "verbs", verbLetter: "A", verbStyle: { bg: "linear-gradient(135deg,#1e1b4b,#312e81)", color: "#fbbf24" }, bgColor: "#f0d030" },
-  { sectionId: "er-verbs", label: "ER Verbs", country: "Venezuela", icon: "", lat: 6.5, lng: -65.0, category: "verbs", verbLetter: "E", verbStyle: { bg: "linear-gradient(135deg,#164e63,#0e7490)", color: "#6ee7b7" }, bgColor: "#309040" },
-  { sectionId: "ir-verbs", label: "IR Verbs", country: "Ecuador", icon: "", lat: -1.0, lng: -78.0, category: "verbs", verbLetter: "I", verbStyle: { bg: "linear-gradient(135deg,#4a1942,#831843)", color: "#f9a8d4" }, bgColor: "#c01060" },
-  { sectionId: "preterite", label: "Quick Past", country: "Peru", icon: "⏪", lat: -10.0, lng: -76.0, category: "verbs", bgColor: "#f07000" },
-  { sectionId: "imperfecto", label: "Long Past", country: "Bolivia", icon: "🔄", lat: -17.0, lng: -65.0, category: "verbs", bgColor: "#2090f0" },
-  { sectionId: "futuro", label: "Future", country: "Paraguay", icon: "⏩", lat: -23.0, lng: -57.0, category: "verbs", bgColor: "#7020a0" },
-  { sectionId: "conditional", label: "Conditional", country: "Uruguay", icon: "🤔", lat: -33.0, lng: -55.0, category: "verbs", bgColor: "#202080" },
-  { sectionId: "pronouns", label: "Pronoun", country: "Chile", icon: "👥", lat: -30.0, lng: -71.0, category: "verbs", bgColor: "#00c0d0" },
+  { sectionId: "ar-verbs", label: "AR Verbs", country: "Colombia", icon: "", lat: 4.0, lng: -73.0, category: "verbs", verbLetter: "A", verbStyle: { bg: "linear-gradient(135deg,#1e1b4b,#312e81)", color: "#fbbf24" }, bgColor: "#f0d030" },
+  { sectionId: "er-verbs", label: "ER Verbs", country: "Venezuela", icon: "", lat: 7.0, lng: -66.0, category: "verbs", verbLetter: "E", verbStyle: { bg: "linear-gradient(135deg,#164e63,#0e7490)", color: "#6ee7b7" }, bgColor: "#309040" },
+  { sectionId: "ir-verbs", label: "IR Verbs", country: "Ecuador", icon: "", lat: -1.5, lng: -78.5, category: "verbs", verbLetter: "I", verbStyle: { bg: "linear-gradient(135deg,#4a1942,#831843)", color: "#f9a8d4" }, bgColor: "#c01060" },
+  { sectionId: "preterite", label: "Quick Past", country: "Peru", icon: "⏪", lat: -10.0, lng: -75.0, category: "verbs", bgColor: "#f07000" },
+  { sectionId: "imperfecto", label: "Long Past", country: "Bolivia", icon: "🔄", lat: -17.0, lng: -64.5, category: "verbs", bgColor: "#2090f0" },
+  { sectionId: "futuro", label: "Future", country: "Paraguay", icon: "⏩", lat: -23.2, lng: -58.3, category: "verbs", bgColor: "#7020a0" },
+  { sectionId: "conditional", label: "Conditional", country: "Uruguay", icon: "🤔", lat: -32.8, lng: -56.0, category: "verbs", bgColor: "#202080" },
+  { sectionId: "pronouns", label: "Pronoun", country: "Chile", icon: "👥", lat: -33.0, lng: -71.0, category: "verbs", bgColor: "#00c0d0" },
   { sectionId: "advanced", label: "Advanced", country: "Argentina", icon: "🎓", lat: -37.0, lng: -63.0, category: "verbs", bgColor: "#f02060" },
 ]
 
 const NOUN_NODES = MAP_NODES.filter(n => n.category === "nouns")
 const VERB_NODES = MAP_NODES.filter(n => n.category === "verbs")
 
+export type MapStop = { flag: string; state: "done" | "active" | "open" | "locked"; status: string }
+
+// Neighbours in Central America sit too close to tap, so their pins are nudged
+// apart, into open sea where there is some. [right, down] in pixels.
+type Nudges = Record<string, [number, number]>
+const PHONE_NUDGE: Nudges = {
+  "body-world": [-26, -12], "roles-world": [-55, 45], "pets-syllables": [16, -19], "places": [-8, 46],
+  "numbers": [-41, 90], "numbers-time": [16, 24], "foods": [-8, -27], "colors": [-12, 28], "feelings": [0, -41],
+  "ar-verbs": [-12, 6], "er-verbs": [22, -4], "ir-verbs": [-14, 4], "preterite": [-8, 14], "conditional": [14, -4], "advanced": [-2, 12],
+}
+const WIDE_NUDGE: Nudges = {
+  "body-world": [-20, -10], "roles-world": [-60, 60], "pets-syllables": [25, -30], "places": [20, 40],
+  "numbers": [-30, 70], "numbers-time": [30, 10], "colors": [-20, 20], "feelings": [30, -20],
+  "ar-verbs": [-14, 0], "er-verbs": [50, 0], "ir-verbs": [-55, 4], "preterite": [-20, 26], "futuro": [22, 0], "conditional": [24, 0], "pronouns": [-20, 0],
+}
+
+const PIN_CSS = `
+  .hb-pin { cursor: pointer; background: none; border: 0; padding: 0; font-family: inherit; z-index: 10; }
+  .hb-pin.is-picked, .hb-pin:hover, .hb-pin:focus-visible { z-index: 100; }
+  .hb-pin[data-state=active] { z-index: 20; }
+  .hb-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; transform-origin: 50% 100%; transition: transform .2s ease; }
+  .hb-pin.is-picked .hb-in { transform: scale(1.5); }
+  @media (hover: hover) { .hb-pin:hover .hb-in { transform: scale(1.2); } }
+  .hb-pin:active .hb-in { transform: scale(.94); }
+  .hb-dot { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; line-height: 1; background: #fff; border: 3px solid #94a3b8; box-shadow: 0 3px 8px rgba(15,23,42,.25); }
+  .hb-pin[data-state=done] .hb-dot { border-color: #15803d; }
+  .hb-pin[data-state=open] .hb-dot { border-color: #0A75D3; }
+  .hb-pin[data-state=active] .hb-dot { border-color: #f59e42; background: #fff4e6; box-shadow: 0 0 0 5px rgba(245,158,66,.4), 0 3px 8px rgba(15,23,42,.25); }
+  .hb-pin[data-state=locked] .hb-flag { opacity: .55; }
+  .hb-pin.is-picked .hb-dot { border-color: #fbbf24; }
+  .hb-badge { position: absolute; right: -7px; bottom: -5px; min-width: 21px; height: 21px; border-radius: 11px; display: grid; place-items: center; font-size: 11px; font-weight: 900; color: #fff; background: #15803d; border: 2px solid #fff; }
+  .hb-pin[data-state=locked] .hb-badge { background: #e2e8f0; }
+  .hb-name { background: #fff; color: #0f172a; border-radius: 7px; padding: 2px 6px; font-size: 12px; font-weight: 800; line-height: 1.15; white-space: nowrap; box-shadow: 0 1px 4px rgba(15,23,42,.25); }
+  .hb-bunny { position: absolute; top: -40px; left: 50%; width: 42px; height: 42px; margin-left: -21px; pointer-events: none; }
+  .hb-topic { display: none; }
+  @media (max-width: 767px) { .maplibregl-ctrl-top-right { top: 64px; } }
+  @media (min-width: 768px) {
+    .hb-dot { width: 58px; height: 58px; font-size: 32px; }
+    .hb-name { font-size: 14px; padding: 3px 9px; text-align: center; }
+    .hb-topic { display: block; font-size: 12px; font-weight: 600; color: #475569; }
+  }
+`
+
 interface MapboxMapProps {
+  stops: Record<string, MapStop>
+  /** The country to start on. */
+  currentId: string
   onSelectSection: (sectionId: string, originX: string, originY: string) => void
-  isSectionBadgeUnlocked: (section: { id: string }) => boolean
   openSectionId?: string
   onHoverSound?: () => void
   flyToSectionId?: string // when set, map flies to this section's country
@@ -64,30 +109,24 @@ function computeBounds(nodes: typeof MAP_NODES): [[number, number], [number, num
   return [[minLng, minLat], [maxLng, maxLat]]
 }
 
-// Region labels (no hardcoded center/zoom)
-const REGION_LABELS = {
-  nouns: { label: "🌎 NOUNS", subtitle: "North & Central America" },
-  verbs: { label: "🌍 VERBS", subtitle: "South America" },
-}
 
 // Padding for fitBounds — accounts for header, side panels, NOUNS/VERBS buttons
-function getBoundsPadding() {
+function getBoundsPadding(region: "nouns" | "verbs") {
   const isMobile = typeof window !== "undefined" && window.innerWidth < 768
   return isMobile
-    ? { top: 50, right: 50, bottom: 100, left: 50 }
-    : { top: 160, right: 200, bottom: 30, left: 40 }
+    ? { top: 135, right: 46, bottom: region === "nouns" ? 240 : 168, left: 46 }
+    : { top: 160, right: 120, bottom: region === "nouns" ? 225 : 165, left: 120 }
 }
 
-// REGIONS object for labels and the fitToRegion helper
-const REGIONS: Record<"nouns" | "verbs", { label: string; subtitle: string }> = REGION_LABELS
+const REGIONS = { nouns: "North & Central", verbs: "South America" } as const
 
-export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, openSectionId, onHoverSound, flyToSectionId }: MapboxMapProps) {
+export default function MapboxMap({ stops, currentId, onSelectSection, openSectionId, onHoverSound, flyToSectionId }: MapboxMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
-  const markersRef = useRef<{ marker: maplibregl.Marker; inner: HTMLDivElement; circle: HTMLDivElement; category: "nouns" | "verbs"; sectionId: string }[]>([])
-  const [activeRegion, setActiveRegion] = useState<"nouns" | "verbs">("nouns")
+  const markersRef = useRef<{ marker: maplibregl.Marker; category: "nouns" | "verbs"; sectionId: string }[]>([])
+  const [activeRegion, setActiveRegion] = useState<"nouns" | "verbs">(MAP_NODES.find((n) => n.sectionId === currentId)?.category ?? "nouns")
   const [selectedIndex, setSelectedIndex] = useState<number>(-1)
-  const activeRegionRef = useRef<"nouns" | "verbs">("nouns")
+  const activeRegionRef = useRef<"nouns" | "verbs">(activeRegion)
   const selectedIndexRef = useRef<number>(-1)
   const onSelectSectionRef = useRef(onSelectSection)
   const onHoverSoundRef = useRef(onHoverSound)
@@ -100,7 +139,7 @@ export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, ope
     if (!map) return
     const nodes = region === "nouns" ? NOUN_NODES : VERB_NODES
     const bounds = computeBounds(nodes)
-    const padding = getBoundsPadding()
+    const padding = getBoundsPadding(region)
     map.fitBounds(bounds as [[number, number], [number, number]], {
       padding,
       duration: options?.duration ?? 1200,
@@ -141,22 +180,9 @@ export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, ope
   // Highlight selected marker, un-highlight others
   const highlightMarker = useCallback((index: number) => {
     const nodes = getActiveNodes()
-    markersRef.current.forEach(({ inner, circle, category, sectionId }) => {
-      if (category !== activeRegionRef.current) return
-      const nodeIdx = nodes.findIndex(n => n.sectionId === sectionId)
-      if (nodeIdx === index) {
-        inner.style.transform = "scale(2.2)"
-        inner.style.filter = "drop-shadow(0 0 30px rgba(74,124,219,0.8))"
-        circle.style.border = "5px solid #fbbf24"
-        circle.style.boxShadow = "0 0 40px rgba(251,191,36,0.6), 0 8px 24px rgba(0,0,0,0.3)"
-        inner.parentElement!.style.zIndex = "100"
-      } else {
-        inner.style.transform = "scale(1)"
-        inner.style.filter = "none"
-        circle.style.border = "3px solid rgba(255,255,255,0.9)"
-        circle.style.boxShadow = "0 3px 10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.04)"
-        inner.parentElement!.style.zIndex = "10"
-      }
+    markersRef.current.forEach(({ marker, category, sectionId }) => {
+      const picked = category === activeRegionRef.current && nodes[index]?.sectionId === sectionId
+      marker.getElement().classList.toggle("is-picked", picked)
     })
   }, [getActiveNodes])
 
@@ -183,14 +209,7 @@ export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, ope
     setSelectedIndex(-1)
     selectedIndexRef.current = -1
     showMarkersForRegion(region)
-    // Reset all highlights
-    markersRef.current.forEach(({ inner, circle }) => {
-      inner.style.transform = "scale(1)"
-      inner.style.filter = "none"
-      circle.style.border = "3px solid rgba(255,255,255,0.9)"
-      circle.style.boxShadow = "0 3px 10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.04)"
-      inner.parentElement!.style.zIndex = "10"
-    })
+    markersRef.current.forEach(({ marker }) => marker.getElement().classList.remove("is-picked"))
     fitToRegion(region, { duration: 1200 })
   }, [showMarkersForRegion, fitToRegion])
 
@@ -349,7 +368,7 @@ export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, ope
           },
         ],
       },
-      center: [-79, 12] as [number, number], // temporary — fitBounds called on load
+      center: (activeRegion === "nouns" ? [-79, 12] : [-65, -15]) as [number, number], // temporary — fitBounds called on load
       zoom: 3,
       minZoom: 1.5,
       maxZoom: 8,
@@ -359,268 +378,58 @@ export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, ope
       attributionControl: false,
     })
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
+// Phones pinch to zoom; the buttons would only cover the map.
+    if (window.innerWidth >= 768) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right")
 
     mapRef.current = map
 
     map.on("load", () => {
-      // Inject bunny animation styles once
-      if (!document.getElementById("bunny-map-styles")) {
-        const style = document.createElement("style")
-        style.id = "bunny-map-styles"
-        style.textContent = `
-          @keyframes bunnyDrop {
-            0%   { opacity: 0; transform: translateX(-50%) translate(-40px, -60px) scaleX(-1) scale(0.6); }
-            30%  { opacity: 1; transform: translateX(-50%) translate(-12px, -20px) scaleX(-1) scale(0.9); }
-            50%  { opacity: 1; transform: translateX(-50%) translate(0px, 4px) scaleX(-1) scale(1.05); }
-            65%  { transform: translateX(-50%) translate(0px, -8px) scaleX(-1) scale(1); }
-            80%  { transform: translateX(-50%) translate(0px, 2px) scaleX(-1) scale(1.02); }
-            90%  { transform: translateX(-50%) translate(0px, -2px) scaleX(-1) scale(1); }
-            100% { opacity: 1; transform: translateX(-50%) translate(0px, 0px) scaleX(-1) scale(1); }
-          }
-          .bunny-drop { animation: bunnyDrop 0.55s cubic-bezier(0.22,0.68,0.36,1) forwards; }
-        `
-        document.head.appendChild(style)
-      }
-
+      const phone = window.innerWidth < 768
       MAP_NODES.forEach((node) => {
-        const isVerb = node.category === "verbs"
-        const isUnlocked = isSectionBadgeUnlocked({ id: node.sectionId })
+        const stop = stops[node.sectionId]
+        if (!stop) return
+        const el = document.createElement("button")
+        el.type = "button"
+        el.className = "hb-pin"
+        el.dataset.state = stop.state
+        el.setAttribute("aria-label", `${node.country}, ${node.label}, ${stop.status}`)
+        const badge = stop.state === "done" ? "✓" : stop.state === "locked" ? "🔒" : ""
+        el.innerHTML = `<span class="hb-in">
+          ${stop.state === "active" ? '<img class="hb-bunny" src="/images/me-bunny.svg" alt="">' : ""}
+          <span class="hb-dot"><span class="hb-flag">${stop.flag}</span>${badge ? `<span class="hb-badge">${badge}</span>` : ""}</span>
+          <span class="hb-name">${node.country === "Dominican Republic" && phone ? "Dominican Rep." : node.country}<span class="hb-topic">${node.label}</span></span>
+        </span>`
+        el.addEventListener("mouseenter", () => onHoverSoundRef.current?.())
+        el.addEventListener("click", () => zoomAndOpen(node))
 
-        const el = document.createElement("div")
-        el.style.cssText = `cursor: pointer;`
-
-        const inner = document.createElement("div")
-        inner.style.cssText = `
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 3px;
-          transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), filter 0.25s, box-shadow 0.25s;
-        `
-
-        const circle = document.createElement("div")
-        const isMob = window.innerWidth < 768
-        const circleSize = isMob ? 40 : 56
-        circle.style.cssText = `
-          width: ${circleSize}px;
-          height: ${circleSize}px;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: white;
-          border: 3px solid ${node.bgColor || "#7B1FA2"};
-          box-shadow: 0 3px 10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.04);
-          transition: border 0.25s ease, box-shadow 0.25s ease;
-          position: relative;
-          transition: border 0.2s, box-shadow 0.2s;
-        `
-
-        if (node.verbLetter) {
-          circle.innerHTML = `<span style="font-size:${isMob ? 18 : 24}px;font-weight:900;color:${node.verbStyle?.color}">${node.verbLetter}</span>`
-        } else {
-          circle.innerHTML = `<span style="font-size:${isMob ? 20 : 26}px;line-height:1">${node.icon}</span>`
-        }
-
-        if (isUnlocked) {
-          const badge = document.createElement("div")
-          badge.style.cssText = `
-            position: absolute; top: -2px; right: -2px;
-            width: 12px; height: 12px; background: #22c55e;
-            border-radius: 50%; border: 2px solid white;
-          `
-          circle.appendChild(badge)
-        }
-
-        const label = document.createElement("div")
-        label.style.cssText = `
-          background: white;
-          backdrop-filter: blur(6px);
-          border-radius: 6px;
-          padding: ${isMob ? "2px 6px" : "3px 10px"};
-          font-size: ${isMob ? 11 : 14}px;
-          font-weight: 900;
-          color: #1e293b;
-          white-space: nowrap;
-          text-align: center;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-          border: 2.5px solid ${node.bgColor || "#7B1FA2"};
-          font-family: system-ui, -apple-system, sans-serif;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-        `
-        label.textContent = node.label
-
-        const country = document.createElement("div")
-        country.style.cssText = `
-          font-size: ${isMob ? 9 : 11}px;
-          font-weight: 700;
-          color: #64748b;
-          white-space: nowrap;
-          text-align: center;
-          font-family: system-ui, -apple-system, sans-serif;
-          background: white;
-          backdrop-filter: blur(4px);
-          border-radius: 4px;
-          padding: 1px 6px;
-          border: 1.5px solid ${node.bgColor || "#7B1FA2"};
-        `
-        country.textContent = node.country
-
-        if (isMob) {
-          // Mobile: compact text button, no icon circle
-          label.style.cssText = `
-            background: white;
-            color: #1e293b;
-            border-radius: 12px;
-            padding: 6px 10px;
-            font-size: 12px;
-            font-weight: 900;
-            white-space: nowrap;
-            text-align: center;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            border: 2px solid ${node.bgColor || "#7B1FA2"};
-            font-family: system-ui, -apple-system, sans-serif;
-            line-height: 1.1;
-          `
-          label.innerHTML = `<span style="text-transform:uppercase;letter-spacing:0.08em">${node.label}</span><br><span style="font-size:9px;font-weight:700;color:#64748b">${node.country}</span>`
-          inner.appendChild(label)
-        } else {
-          inner.appendChild(circle)
-          inner.appendChild(label)
-          inner.appendChild(country)
-        }
-        // Bunny that drops in on hover
-        const bunny = document.createElement("img")
-        bunny.src = "/images/me-bunny.svg"
-        bunny.alt = ""
-        const bunnySize = isMob ? 30 : 44
-        bunny.style.cssText = `
-          width: ${bunnySize}px;
-          height: ${bunnySize}px;
-          object-fit: contain;
-          position: absolute;
-          top: ${isMob ? "-24px" : "-36px"};
-          left: 50%;
-          transform: translateX(-50%);
-          opacity: 0;
-          pointer-events: none;
-          z-index: 20;
-        `
-        inner.style.position = "relative"
-        inner.appendChild(bunny)
-
-        el.appendChild(inner)
-
-        // Hover effects — bigger scale + pop sound + golden borders + bunny drop
-        el.addEventListener("mouseenter", () => {
-          inner.style.transform = "scale(1.6)"
-          inner.style.filter = "drop-shadow(0 0 24px rgba(251,191,36,0.5))"
-          circle.style.border = "4px solid #fbbf24"
-          circle.style.boxShadow = "0 0 28px rgba(251,191,36,0.6), 0 6px 16px rgba(0,0,0,0.25)"
-          label.style.border = "2px solid #fbbf24"
-          label.style.boxShadow = "0 0 12px rgba(251,191,36,0.4), 0 2px 8px rgba(0,0,0,0.15)"
-          country.style.border = "1px solid #fbbf24"
-          // Trigger bunny drop animation
-          bunny.classList.remove("bunny-drop")
-          void bunny.offsetWidth
-          bunny.classList.add("bunny-drop")
-          el.style.zIndex = "100"
-          onHoverSoundRef.current?.()
-        })
-        el.addEventListener("touchstart", () => {
-          // Same hover effects as desktop
-          inner.style.transform = "scale(1.6)"
-          inner.style.filter = "drop-shadow(0 0 24px rgba(251,191,36,0.5))"
-          circle.style.border = "4px solid #fbbf24"
-          circle.style.boxShadow = "0 0 28px rgba(251,191,36,0.6), 0 6px 16px rgba(0,0,0,0.25)"
-          label.style.border = "2px solid #fbbf24"
-          label.style.boxShadow = "0 0 12px rgba(251,191,36,0.4), 0 2px 8px rgba(0,0,0,0.15)"
-          country.style.border = "1px solid #fbbf24"
-          el.style.zIndex = "100"
-          // Bunny hop animation
-          bunny.style.opacity = ""
-          bunny.classList.remove("bunny-drop")
-          void bunny.offsetWidth
-          bunny.classList.add("bunny-drop")
-          // Reset after delay
-          setTimeout(() => {
-            bunny.classList.remove("bunny-drop")
-            bunny.style.opacity = "0"
-            inner.style.transform = "scale(1)"
-            inner.style.filter = "none"
-            circle.style.border = `3px solid ${node.bgColor || "#7B1FA2"}`
-            circle.style.boxShadow = "0 3px 10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.04)"
-            label.style.border = `2.5px solid ${node.bgColor || "#7B1FA2"}`
-            label.style.boxShadow = "0 2px 8px rgba(0,0,0,0.12)"
-            country.style.border = `1.5px solid ${node.bgColor || "#7B1FA2"}`
-            el.style.zIndex = "10"
-          }, 1500)
-          onHoverSoundRef.current?.()
-        }, { passive: true })
-        el.addEventListener("mouseleave", () => {
-          // Only reset if not the pad-selected marker
-          const nodes = activeRegionRef.current === "nouns" ? NOUN_NODES : VERB_NODES
-          const nodeIdx = nodes.findIndex(n => n.sectionId === node.sectionId)
-          if (nodeIdx !== selectedIndexRef.current) {
-            inner.style.transform = "scale(1)"
-            inner.style.filter = "none"
-            circle.style.border = `3px solid ${node.bgColor || "#7B1FA2"}`
-            circle.style.boxShadow = "0 3px 10px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.04)"
-            label.style.border = `2.5px solid ${node.bgColor || "#7B1FA2"}`
-            label.style.boxShadow = "0 2px 8px rgba(0,0,0,0.12)"
-            country.style.border = `1.5px solid ${node.bgColor || "#7B1FA2"}`
-            bunny.style.opacity = "0"
-            bunny.classList.remove("bunny-drop")
-            el.style.zIndex = "10"
-          }
-        })
-
-        // Click handler — zoom into country then open overlay
-        el.addEventListener("click", () => {
-          zoomAndOpen(node)
-        })
-
-        const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
+        const marker = new maplibregl.Marker({ element: el, anchor: "bottom", offset: (phone ? PHONE_NUDGE : WIDE_NUDGE)[node.sectionId] ?? [0, 0] })
           .setLngLat([node.lng, node.lat])
           .addTo(map)
-
-        markersRef.current.push({ marker, inner, circle, category: node.category, sectionId: node.sectionId })
-
-        if (isVerb) {
-          el.style.display = "none"
-          el.style.opacity = "0"
-          el.style.pointerEvents = "none"
-        }
+        markersRef.current.push({ marker, category: node.category, sectionId: node.sectionId })
       })
-
-      // Initial fit to nouns region bounds
-      const nounBounds = computeBounds(NOUN_NODES)
-      map.fitBounds(nounBounds as [[number, number], [number, number]], {
-        padding: getBoundsPadding(),
-        duration: 0,
-        animate: false,
-        maxZoom: 6,
-      })
+      showMarkersForRegion(activeRegionRef.current)
+      fitToRegion(activeRegionRef.current, { duration: 0, animate: false })
     })
 
     return () => {
       map.remove()
       mapRef.current = null
+      markersRef.current = []
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
     <div className="relative w-full h-full" style={{ minHeight: 400 }}>
+      <style>{PIN_CSS}</style>
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Selected marker name overlay */}
       {selectedIndex >= 0 && (
         <div style={{
           position: "absolute",
-          top: 16,
+          top: 76,
           left: "50%",
           transform: "translateX(-50%)",
           background: "white",
@@ -643,70 +452,13 @@ export default function MapboxMap({ onSelectSection, isSectionBadgeUnlocked, ope
         </div>
       )}
 
-      {/* Region toggle buttons — bottom-right on mobile, top-left on desktop */}
-      <div style={{
-        position: "absolute",
-        ...(window.innerWidth < 768
-          ? { bottom: 30, right: 12 }
-          : { bottom: 40, right: 16 }),
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        zIndex: 10,
-      }}>
-        {(["nouns", "verbs"] as const).map((region) => {
-          const r = REGIONS[region]
-          const isActive = activeRegion === region
-          return (
-            <button
-              key={region}
-              onClick={() => flyTo(region)}
-              onMouseEnter={(e) => {
-                const el = e.currentTarget
-                el.style.transform = "scale(1.15)"
-                el.style.border = `3px solid #fbbf24`
-                el.style.boxShadow = "0 0 20px rgba(251,191,36,0.5), 0 6px 16px rgba(0,0,0,0.2)"
-                el.style.zIndex = "100"
-              }}
-              onMouseLeave={(e) => {
-                const el = e.currentTarget
-                el.style.transform = "scale(1)"
-                el.style.border = isActive
-                  ? `3px solid ${region === "nouns" ? "#2090f0" : "#7020a0"}`
-                  : `2px solid ${region === "nouns" ? "#2090f0" : "#7020a0"}`
-                el.style.boxShadow = isActive ? "0 4px 14px rgba(0,0,0,0.15)" : "0 2px 8px rgba(0,0,0,0.1)"
-                el.style.zIndex = "10"
-              }}
-              style={{
-                padding: window.innerWidth < 768 ? "6px 10px" : "6px 14px",
-                borderRadius: 12,
-                border: isActive
-                  ? `3px solid ${region === "nouns" ? "#2090f0" : "#7020a0"}`
-                  : `2px solid ${region === "nouns" ? "#2090f0" : "#7020a0"}`,
-                background: "white",
-                color: "#1e293b",
-                fontWeight: 900,
-                fontSize: window.innerWidth < 768 ? 12 : 13,
-                cursor: "pointer",
-                boxShadow: isActive
-                  ? "0 4px 14px rgba(0,0,0,0.15)"
-                  : "0 2px 8px rgba(0,0,0,0.1)",
-                transition: "all 0.2s ease",
-                fontFamily: "system-ui, -apple-system, sans-serif",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                lineHeight: 1.1,
-                opacity: isActive ? 1 : 0.7,
-                textTransform: "uppercase" as const,
-                letterSpacing: "0.08em",
-              }}
-            >
-              <span>{r.label}</span>
-              <span style={{ fontSize: 9, fontWeight: 700, color: "#64748b", textTransform: "none" as const }}>{r.subtitle}</span>
-            </button>
-          )
-        })}
+      {/* Which half of the Americas */}
+      <div role="group" aria-label="Part of the map" className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 rounded-full bg-white p-1" style={{ boxShadow: "0 3px 12px rgba(15,23,42,.2)" }}>
+        {(["nouns", "verbs"] as const).map((region) => (
+          <button key={region} onClick={() => flyTo(region)} aria-pressed={activeRegion === region}
+            className="min-h-[44px] whitespace-nowrap rounded-full px-4 text-sm font-extrabold transition-colors"
+            style={activeRegion === region ? { background: "#0A75D3", color: "#fff" } : { color: "#334155" }}>{REGIONS[region]}</button>
+        ))}
       </div>
     </div>
   )

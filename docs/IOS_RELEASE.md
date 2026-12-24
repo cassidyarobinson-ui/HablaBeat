@@ -65,6 +65,7 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 - [ ] On results: Skip, Later and Try it all work, and Next song never waits for the test.
 - [ ] Close a test halfway: it appears under "Ready when you are".
 - [ ] Force-quit and reopen: My words still shows the results.
+- [ ] Explore opens the map. Tap a pin, then the HablaBeat logo and the Map button, and check each goes where it should.
 - [ ] Flashcards: 🔊 says the word in Spanish, and "Still learning" words show up in My words.
 
 **Dance pad on iPhone (find out whether it works before promising it)**

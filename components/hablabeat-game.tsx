@@ -21,7 +21,7 @@ const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: 
 const MyWordsView = dynamic(() => import("@/components/my-words-view"), { ssr: false })
 const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { ssr: false })
 const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr: false })
-import ExploreView from "@/components/explore-view"
+import ExploreView, { openStops } from "@/components/explore-view"
 const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
@@ -2188,16 +2188,16 @@ export default function HablaBeat() {
     // World 7 — Time → Panama (16-17)
     16: { country: 'Panama',             flag: '🇵🇦', palette: ['#FFFFFF','#FFD700','#DC143C'], pexelsQuery: 'panama pollera dress traditional colorful' },
     17: { country: 'Panama',             flag: '🇵🇦', palette: ['#FFFFFF','#FFD700','#DC143C'], pexelsQuery: 'panama colorful city canal tropical' },
-    // World 8 — Feelings Color → Caribbean Islands: Puerto Rico & Dominican Republic (18-20)
-    18: { country: 'Puerto Rico',        flag: '🇵🇷', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'puerto rico colorful streets old san juan' },
+    // World 8 — Feelings Color → Caribbean Islands: Dominican Republic (18), Puerto Rico (19-20)
+    18: { country: 'Dominican Republic', flag: '🇩🇴', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'dominican republic merengue dance colorful festival' },
     19: { country: 'Puerto Rico',        flag: '🇵🇷', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'puerto rico tropical beach colorful sunset' },
-    20: { country: 'Dominican Republic', flag: '🇩🇴', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'dominican republic merengue dance colorful festival' },
+    20: { country: 'Puerto Rico',        flag: '🇵🇷', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'puerto rico colorful streets old san juan' },
     // World 9 — Food → Cuba (21-23)
     21: { country: 'Cuba',               flag: '🇨🇺', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'cuba salsa dance colorful havana street' },
     22: { country: 'Cuba',               flag: '🇨🇺', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'cuba vintage cars colorful buildings havana' },
     23: { country: 'Cuba',               flag: '🇨🇺', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'cuba tropical music colorful streets festival' },
     // World 1 (Verbs) — AR → Colombia (24-27)
-    24: { country: 'Colombia',           flag: '🇨🇴', palette: ['#1E90FF','#FFD700','#FF0000'], pexelsQuery: 'colombia carnaval barranquilla colorful masks feathers' },
+    24: { country: 'Cuba',               flag: '🇨🇺', palette: ['#FFD700','#87CEEB','#FF69B4'], pexelsQuery: 'cuba salsa dance colorful havana street' },
     25: { country: 'Colombia',           flag: '🇨🇴', palette: ['#1E90FF','#FFD700','#FF0000'], pexelsQuery: 'colombia cumbia dance colorful skirts' },
     26: { country: 'Colombia',           flag: '🇨🇴', palette: ['#1E90FF','#FFD700','#FF0000'], pexelsQuery: 'colombia medellin colorful street art flowers' },
     27: { country: 'Colombia',           flag: '🇨🇴', palette: ['#1E90FF','#FFD700','#FF0000'], pexelsQuery: 'colombia colorful coffee region flowers landscape' },
@@ -3825,8 +3825,8 @@ export default function HablaBeat() {
     }
   }
 
-  // ── DASHBOARD VIEW — default home, with toggle to legacy map ────────────────
-  if (currentView === "songs" && homeView === "dashboard") {
+  // Where the player is: every stop in order, and the one to show now.
+  const getRoute = () => {
     const allSecs = curriculumData.flatMap(c => c.sections)
     // Section progress: count of completed (popHighScore > 0) songs per section
     const sectionProgress = (sec: any) => {
@@ -3873,6 +3873,12 @@ export default function HablaBeat() {
         done: sectionProgress(sec).done,
       }
     })
+    return { allSecs, missionSec, missionCat, missionCountry, stops }
+  }
+
+  // ── DASHBOARD VIEW — default home, with toggle to legacy map ────────────────
+  if (currentView === "songs" && homeView === "dashboard") {
+    const { allSecs, missionSec, missionCat, missionCountry, stops } = getRoute()
     const songOf = (n: number) => missionSec.songs.find((x: any) => x.number === n)
 
     const bunnyOverlay = (
@@ -3999,7 +4005,7 @@ export default function HablaBeat() {
             { icon: "🕺", label: "Dance pad", onClick: () => setHomeView("pad") },
           ]}
         />
-        <BottomNav tab="dashboard" onChange={setHomeView} />
+        <BottomNav tab="map" onChange={setHomeView} />
 
         {/* ── Passport stamp animation — plays for a couple of seconds when
             the user clears the final song of a country. */}
@@ -4414,12 +4420,15 @@ export default function HablaBeat() {
             {isDesktop ? (
               <div className="flex items-center px-4 py-2 gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/me-bunny.svg" alt="HablaBeat Bunny" className={`w-[40px] h-[40px] object-contain flex-shrink-0 ${bunnyHopping ? "bunny-hop-out" : ""}`} style={{ cursor: "pointer" }}
+                <img src="/images/me-bunny.svg" alt="" onClick={() => setHomeView("dashboard")} className={`w-[40px] h-[40px] object-contain flex-shrink-0 ${bunnyHopping ? "bunny-hop-out" : ""}`} style={{ cursor: "pointer" }}
                   onMouseEnter={(e) => { if (!bunnyHopping) { e.currentTarget.classList.remove("bunny-spin"); void e.currentTarget.offsetWidth; e.currentTarget.classList.add("bunny-spin") } }}
                   onAnimationEnd={(e) => { if (!bunnyHopping) e.currentTarget.classList.remove("bunny-spin") }}
                 />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/hablabeats-logo.png" alt="HablaBeat" className="h-[36px] object-contain" />
+                {/* The logo always leads back to the main screen */}
+                <button onClick={() => setHomeView("dashboard")} aria-label="HablaBeat, back to the main screen" className="min-h-[44px] active:scale-95 transition-transform">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/hablabeats-logo.png" alt="" className="h-[36px] object-contain" />
+                </button>
                 <div className="flex-1" />
                 <div className="flex items-center gap-6 px-4 py-1 rounded-full" style={{ background: "rgba(255,255,255,0.9)", backdropFilter: "blur(4px)" }}>
                   <div className="flex items-center gap-1">
@@ -4440,37 +4449,15 @@ export default function HablaBeat() {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center px-4 pt-4 pb-3 gap-3">
-                <button
-                  onClick={() => setHomeView("dashboard")}
-                  aria-label="Back to dashboard"
-                  className="text-gray-900 active:scale-90 transition-all p-1 -ml-1">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
+              <div className="flex items-center px-4 py-2">
+                {/* The logo always leads back to the main screen */}
+                <button onClick={() => setHomeView("dashboard")} aria-label="HablaBeat, back to the main screen" className="min-h-[44px] active:scale-95 transition-transform">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/images/hablabeats-logo.png" alt="" className="h-[30px] object-contain" />
                 </button>
+                <h1 className="sr-only">Explore</h1>
                 <div className="flex-1" />
-                {(() => {
-                  // Pull current country/flag from the active mission so the indicator
-                  // matches what's shown on the dashboard.
-                  const allSecs = curriculumData.flatMap(c => c.sections)
-                  const missionSec = allSecs.find((s: any) => s.songs.some((sg: any) => (popHighScores[sg.number] ?? 0) === 0)) ?? allSecs[0]
-                  const missionSongs = missionSec?.songs ?? []
-                  const missionNextSong = missionSongs.find((s: any) => (popHighScores[s.number] ?? 0) === 0) ?? missionSongs[0]
-                  const num = missionNextSong?.number ?? missionSongs[0]?.number
-                  const flag = num != null ? SONG_COUNTRY_MAP[num]?.flag : ""
-                  const country = (missionSec as any)?.country || ""
-                  const sectionTitle = missionSec?.title || ""
-                  return (
-                    <div className="flex items-center gap-1.5 text-base font-black text-gray-900 flex-shrink-0">
-                      <span>{dailyStreak}</span>
-                      <span>🔥</span>
-                      {country && <span className="text-sm font-black text-gray-900">{country}</span>}
-                      {flag && <span className="text-lg leading-none">{flag}</span>}
-                      {sectionTitle && <span className="text-sm font-black text-gray-900">{sectionTitle}</span>}
-                    </div>
-                  )
-                })()}
+                {dailyStreak > 0 && <span className="font-extrabold text-gray-900" aria-label={`${dailyStreak} day streak`}>🔥 {dailyStreak}</span>}
               </div>
             )}
           </div>
@@ -4807,7 +4794,35 @@ export default function HablaBeat() {
             {/* ── Americas Map (both desktop and mobile) ── */}
             {(
               <div className="w-full relative flex-1 min-h-0" style={isDesktop ? { height: "calc(100vh - 56px)" } : undefined}>
+                <BottomNav tab="map" onChange={setHomeView} />
+                {(() => {
+                  // Carry on from here, without hunting for the pin
+                  const { stops, allSecs, missionSec } = getRoute()
+                  const stop = stops[allSecs.indexOf(missionSec)]
+                  const next = stop.songs.find((x: any) => (popHighScores[x.number] ?? 0) === 0)
+                  return (
+                    <button onClick={() => setHomeView("dashboard")} className="fixed left-4 right-4 z-30 mx-auto flex min-h-[68px] max-w-md items-center gap-3 rounded-2xl bg-white px-4 text-left active:scale-[.98] transition-transform"
+                      style={{ bottom: "calc(env(safe-area-inset-bottom) + 82px)", border: "2px solid #f59e42", boxShadow: "0 6px 20px rgba(15,23,42,.22)" }}>
+                      <span className="text-3xl leading-none" aria-hidden>{stop.flag}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-extrabold text-gray-900">{stop.country}</span>
+                        <span className="block truncate text-sm font-medium text-gray-700">{next ? `Next song: ${next.title}` : "All songs done"}</span>
+                      </span>
+                      <span className="rounded-full px-4 py-2.5 font-extrabold text-white" style={{ background: "#0A75D3" }}>Go</span>
+                    </button>
+                  )
+                })()}
                 <MapboxMap
+                  currentId={getRoute().missionSec.id}
+                  stops={(() => {
+                    const { stops, missionSec } = getRoute()
+                    const open = openStops(stops)
+                    return Object.fromEntries(stops.map((x, i) => {
+                      const done = x.done === x.songs.length
+                      const state = x.id === missionSec.id && open[i] ? "active" as const : done ? "done" as const : open[i] ? "open" as const : "locked" as const
+                      return [x.id, { flag: x.flag, state, status: done ? "done" : open[i] ? `${x.done} of ${x.songs.length} songs` : "locked" }]
+                    }))
+                  })()}
                   onSelectSection={(sectionId) => {
                     // Route to dashboard pinned to the chosen section. Clear any
                     // previously-focused song so the new country starts fresh.
@@ -4815,7 +4830,6 @@ export default function HablaBeat() {
                     setFocusedSongNumber(null)
                     setHomeView("dashboard")
                   }}
-                  isSectionBadgeUnlocked={isSectionBadgeUnlocked}
                   openSectionId={openSectionId}
                   onHoverSound={playWorldHover}
                   flyToSectionId={openSectionId}
