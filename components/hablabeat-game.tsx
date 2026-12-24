@@ -3540,7 +3540,7 @@ export default function HablaBeat() {
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>}
-        <h1 className="font-black text-base text-gray-900 truncate">{title}</h1>
+        <h1 className="font-bold text-base text-gray-900 truncate">{title}</h1>
       </div>
       </>
     )
@@ -3585,18 +3585,18 @@ export default function HablaBeat() {
                 [dailyStreak, null, dailyStreak === 1 ? "Day streak" : "Days streak"],
               ].map(([n, of, label]) => (
                 <div key={label as string}>
-                  <div className="font-black text-3xl leading-none">{n}{of != null && <span className="text-base font-bold"> / {of}</span>}</div>
+                  <div className="font-bold text-3xl leading-none">{n}{of != null && <span className="text-base font-bold"> / {of}</span>}</div>
                   <div className="text-sm font-bold mt-1.5">{label}</div>
                 </div>
               ))}
             </div>
             {canRemind() && (
               <button onClick={() => setReminderOpen(true)} data-testid="reminder-row" className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold text-gray-900" style={{ border: "1px solid #dfe7f3" }}>
-                <span aria-hidden>⏰</span><span className="flex-1">Daily reminder</span><span className="font-semibold text-gray-700">{getReminder() ? clock(getReminder()!) : "Off"}</span><span aria-hidden className="text-xl font-black text-gray-700">›</span>
+                <span aria-hidden>⏰</span><span className="flex-1">Daily reminder</span><span className="font-semibold text-gray-700">{getReminder() ? clock(getReminder()!) : "Off"}</span><span aria-hidden className="text-xl font-bold text-gray-700">›</span>
               </button>
             )}
             {reminderOpen && <ReminderScreen onNext={() => { markAsked(); setReminderOpen(false) }} />}
-            <h2 className="text-lg font-black text-gray-900 mt-5 mb-2 px-1">Favorites</h2>
+            <h2 className="text-lg font-bold text-gray-900 mt-5 mb-2 px-1">Favorites</h2>
             <div className="rounded-2xl bg-white overflow-hidden" data-testid="favorites" style={{ border: "1px solid #dfe7f3" }}>
               {favoriteSongs.size === 0 && <p className="px-4 py-4 text-gray-700">Tap the ☆ next to a song title to keep it here.</p>}
               {allSongs.filter((x) => favoriteSongs.has(x.number)).slice(0, allFavorites ? undefined : 5).map((x) => {
@@ -3608,7 +3608,7 @@ export default function HablaBeat() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/images/backgrounds/song-${x.number}.webp`} alt="" loading="lazy" className="h-10 w-10 flex-shrink-0 rounded-xl object-cover" />
                       <span className="min-w-0 flex-1"><span className="block truncate font-bold text-gray-900">{x.title}</span><span className="block truncate text-sm text-gray-700">{(sec as any).country}</span></span>
-                      <span aria-hidden className="font-black" style={{ color: "#0A75D3" }}>▶</span>
+                      <span aria-hidden className="font-bold" style={{ color: "#0A75D3" }}>▶</span>
                     </button>
                     <button onClick={() => toggleFavorite(x.number)} aria-label={`Remove ${x.title} from Favorites`} className="grid h-12 w-12 flex-shrink-0 place-items-center text-xl">🌟</button>
                   </div>
@@ -3617,7 +3617,7 @@ export default function HablaBeat() {
               {favoriteSongs.size > 5 && !allFavorites && <button onClick={() => setAllFavorites(true)} className="w-full min-h-[48px] border-b border-gray-100 font-bold text-gray-800">Show all {favoriteSongs.size}</button>}
               <button onClick={() => { setHomeView("all"); window.scrollTo(0, 0) }} className="flex w-full min-h-[52px] items-center px-4 text-left font-bold active:bg-gray-100" style={{ color: "#0A5CA8" }}><span className="flex-1">See all {allSongs.length} songs</span><span aria-hidden>›</span></button>
             </div>
-            <h2 className="text-lg font-black text-gray-900 mt-6 px-1">Stamps</h2>
+            <h2 className="text-lg font-bold text-gray-900 mt-6 px-1">Stamps</h2>
             <p className="text-sm font-medium text-gray-700 mb-3 px-1">Finish every song in a country to earn its stamp.</p>
             <div className="grid grid-cols-3 gap-3">
               {countries.map(c => {
@@ -3650,12 +3650,12 @@ export default function HablaBeat() {
                         }}
                       />
                     )}
-                    <span className="font-black text-[11px] mt-1 text-center leading-tight" style={{ color: INK, opacity: c.stamped ? 1 : 0.75, letterSpacing: "0.02em" }}>
+                    <span className="font-bold text-[11px] mt-1 text-center leading-tight" style={{ color: INK, opacity: c.stamped ? 1 : 0.75, letterSpacing: "0.02em" }}>
                       {c.country.toUpperCase()}
                     </span>
-                    {!c.stamped && <span className="text-xs font-bold text-slate-600">{c.done} of {c.total}</span>}
+                    {!c.stamped && <span className="text-xs font-medium text-slate-600">{c.done} of {c.total}</span>}
                     {c.stamped && (
-                      <span className="absolute -top-1 -right-1 text-[9px] font-black px-1.5 py-0.5 rounded-full" style={{ background: INK, color: "#fff", transform: "rotate(8deg)", letterSpacing: "0.06em" }}>
+                      <span className="absolute -top-1 -right-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: INK, color: "#fff", transform: "rotate(8deg)", letterSpacing: "0.06em" }}>
                         STAMPED
                       </span>
                     )}
@@ -3666,7 +3666,7 @@ export default function HablaBeat() {
             </section>
 
             <section>
-            <h2 className="text-lg font-black text-gray-900 mt-8 lg:mt-0 mb-3 px-1">Time practiced</h2>
+            <h2 className="text-lg font-bold text-gray-900 mt-8 lg:mt-0 mb-3 px-1">Time practiced</h2>
             {(() => {
               const days = progressRange === "week" ? 7 : 30
               const today = new Date(); today.setHours(0,0,0,0)
@@ -3691,14 +3691,14 @@ export default function HablaBeat() {
                 <div className="rounded-2xl px-3 pt-3 pb-2 mb-4" style={{ background: "rgba(74,124,219,0.06)", border: "1px solid rgba(74,124,219,0.18)" }}>
                   <div className="flex items-center justify-between mb-3">
                     <div>
-                      <div className="text-[11px] font-black uppercase tracking-wider text-gray-600">Today</div>
-                      <div className="font-black text-2xl text-gray-900 leading-none">{todayMin}<span className="text-sm text-gray-600 font-bold ml-1">min</span></div>
-                      <div className="text-[11px] font-bold text-gray-600 mt-0.5">avg {avgMin} min · {totalMin} min total</div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Today</div>
+                      <div className="font-bold text-2xl text-gray-900 leading-none">{todayMin}<span className="text-sm text-gray-600 font-medium ml-1">min</span></div>
+                      <div className="text-[11px] font-medium text-gray-600 mt-0.5">avg {avgMin} min · {totalMin} min total</div>
                     </div>
                     <div className="flex items-center rounded-full p-0.5" style={{ background: "rgba(0,0,0,0.06)" }}>
                       {(["week","month"] as const).map(r => (
                         <button key={r} onClick={() => setProgressRange(r)}
-                          className="px-3 py-1 rounded-full text-xs font-black active:scale-95 transition-all"
+                          className="px-3 py-1 rounded-full text-xs font-bold active:scale-95 transition-all"
                           style={{
                             background: progressRange === r ? "#fff" : "transparent",
                             color: progressRange === r ? "#1e293b" : "#64748b",
@@ -3732,7 +3732,7 @@ export default function HablaBeat() {
                       const isToday = i === buckets.length - 1
                       return (
                         <div key={b.date} className="flex-1 text-center min-w-0">
-                          <span className="text-[9px] font-black tracking-tight" style={{ color: isToday ? "#f59e0b" : "rgba(15,23,42,0.45)" }}>
+                          <span className="text-[9px] font-bold tracking-tight" style={{ color: isToday ? "#f59e0b" : "rgba(15,23,42,0.45)" }}>
                             {showLabel ? b.label : ""}
                           </span>
                         </div>
@@ -3743,7 +3743,7 @@ export default function HablaBeat() {
               )
             })()}
 
-            <h2 className="text-lg font-black text-gray-900 mt-6 mb-2 px-1">Best scores</h2>
+            <h2 className="text-lg font-bold text-gray-900 mt-6 mb-2 px-1">Best scores</h2>
             {(() => {
               const ranked = Object.entries(popHighScores)
                 .map(([num, score]) => ({ num: Number(num), score: score as number }))
@@ -3758,12 +3758,12 @@ export default function HablaBeat() {
                       <button key={row.num} onClick={() => handlePlayDDR(songInfo.id, songInfo.catId, songInfo.secId)}
                         className="w-full flex items-center gap-3 p-3 rounded-2xl text-left active:scale-[0.98] transition-all"
                         style={{ background: "rgba(0,0,0,0.04)", border: "1px solid rgba(0,0,0,0.06)" }}>
-                        <span className="text-base font-black w-6 text-center" style={{ color: i === 0 ? "#f59e0b" : i === 1 ? "#94a3b8" : i === 2 ? "#a16207" : "#9ca3af" }}>{i + 1}</span>
+                        <span className="text-base font-bold w-6 text-center" style={{ color: i === 0 ? "#f59e0b" : i === 1 ? "#94a3b8" : i === 2 ? "#a16207" : "#9ca3af" }}>{i + 1}</span>
                         <div className="flex-1 min-w-0">
-                          <div className="font-black text-sm truncate text-gray-900">{songInfo.title}</div>
+                          <div className="font-bold text-sm truncate text-gray-900">{songInfo.title}</div>
                           <div className="text-[11px] text-gray-600 font-semibold">Song {row.num}</div>
                         </div>
-                        <div className="font-black text-sm" style={{ color: "#f59e0b" }}>💰 {row.score}</div>
+                        <div className="font-bold text-sm" style={{ color: "#f59e0b" }}>💰 {row.score}</div>
                         {bestGrades[row.num] && <span className="text-sm" style={{ color: "#A85B00" }}><Stars n={gradeStars(bestGrades[row.num])} /></span>}
                       </button>
                     )

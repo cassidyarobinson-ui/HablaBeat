@@ -16,9 +16,9 @@ export default function BottomNav({ tab, onChange }: { tab: NavTab; onChange: (t
         {TABS.map((t) => (
           <button key={t.id} aria-current={t.id === tab ? "page" : undefined}
             onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}
-            className="flex min-h-[68px] flex-col items-center justify-center gap-1 active:scale-95 transition-transform">
+            className="flex min-h-[68px] flex-col items-center justify-center gap-1 lg:min-h-[56px] lg:gap-0.5 active:scale-95 transition-transform">
             <span className={`text-2xl leading-none ${t.id === tab ? "" : "opacity-80"}`} aria-hidden>{t.icon}</span>
-            <span className="text-[13px] font-bold" style={{ color: t.id === tab ? "#0A66B8" : "#475569" }}>{t.label}</span>
+            <span className="text-[13px] font-medium" style={{ color: t.id === tab ? "#0A66B8" : "#475569" }}>{t.label}</span>
           </button>
         ))}
       </div>

@@ -52,14 +52,14 @@ export function SectionCards({ group }: { group: Group }) {
   const n = countKnown(known, cards)
   return (
     <>
-      <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-6 flex w-full items-center gap-3 rounded-2xl p-4 text-left text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#e3eefc" }}>
+      <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left lg:mt-2 lg:py-2.5 text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#e3eefc" }}>
         <span className="text-3xl leading-none" aria-hidden>🃏</span>
         <span className="flex-1 min-w-0">
-          <span className="block text-lg font-extrabold leading-tight">{group.title} flashcards</span>
-          <span className="block text-sm font-semibold text-gray-700 mb-1.5">You know {n} of {cards.length}</span>
+          <span className="block font-semibold leading-tight">{group.title} flashcards</span>
+          <span className="block text-sm text-gray-700 mb-1.5">You know {n} of {cards.length}</span>
           <Bar value={n} of={cards.length} light />
         </span>
-        <span aria-hidden className="text-xl font-black text-gray-700">›</span>
+        <span aria-hidden className="text-xl font-bold text-gray-700">›</span>
       </button>
       {open && <CardSession deck={{ title: group.title, cards }} onClose={() => setOpen(false)} />}
     </>
@@ -80,22 +80,22 @@ export default function VocabCardsView({ groups, onMyWords }: { groups: Group[];
   return (
     <div className="px-4 pt-4 pb-28 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
       <div className="rounded-2xl bg-white px-4 py-3.5 mb-3" style={{ border: "1px solid #dfe7f3" }} data-testid="cards-total">
-        <p className="mb-2"><span className="text-2xl font-black">{totalKnown}</span> <span className="font-bold text-gray-700">of {total} cards you know</span></p>
+        <p className="mb-2"><span className="text-2xl font-bold">{totalKnown}</span> <span className="font-medium text-gray-700">of {total} cards you know</span></p>
         <Bar value={totalKnown} of={total} />
       </div>
       <button className={row} style={{ background: "#fff", border: "1px solid #dfe7f3" }} onClick={onMyWords}>
-        <span className="flex-1"><span className="block font-black">My words</span><span className="block text-sm text-gray-700">{store.later.length > 0 ? `${store.later.length} ${store.later.length === 1 ? "test" : "tests"} saved for later` : "Your test results for each song"}</span></span>
-        <span aria-hidden className="text-xl font-black text-gray-700">›</span>
+        <span className="flex-1"><span className="block font-bold">My words</span><span className="block text-sm text-gray-700">{store.later.length > 0 ? `${store.later.length} ${store.later.length === 1 ? "test" : "tests"} saved for later` : "Your test results for each song"}</span></span>
+        <span aria-hidden className="text-xl font-bold text-gray-700">›</span>
       </button>
       {weak.length > 0 && (
         <button className={row} style={{ background: "#fff7e0" }} onClick={() => setDeck({ title: "Words to practice", cards: weak })}>
-          <span className="flex-1"><span className="block font-black">Words to practice</span><span className="block text-sm text-gray-700">The ones you&apos;ve missed</span></span>
-          <span className="text-sm font-bold text-gray-700">{weak.length} {weak.length === 1 ? "card" : "cards"}</span>
+          <span className="flex-1"><span className="block font-bold">Words to practice</span><span className="block text-sm text-gray-700">The ones you&apos;ve missed</span></span>
+          <span className="text-sm font-medium text-gray-700">{weak.length} {weak.length === 1 ? "card" : "cards"}</span>
         </button>
       )}
       <button className={`${row} text-white`} style={{ background: "#0A75D3" }}
         onClick={() => setDeck({ title: "Surprise mix", cards: shuffle(groups.flatMap(groupDeck)).slice(0, MIX_SIZE) })}>
-        <span className="flex-1"><span className="block font-black">Surprise mix</span><span className="block text-sm">Words from any song</span></span>
+        <span className="flex-1"><span className="block font-bold">Surprise mix</span><span className="block text-sm">Words from any song</span></span>
         <span className="text-sm font-bold">{MIX_SIZE} cards</span>
       </button>
 
@@ -105,15 +105,15 @@ export default function VocabCardsView({ groups, onMyWords }: { groups: Group[];
         return (
           <section key={g.title} className="mt-6" aria-label={g.title}>
             <div className="flex items-baseline gap-2">
-              <h2 className="flex-1 font-black text-lg">{g.flag} {g.title}</h2>
-              <span className="text-sm font-bold text-gray-700">{n === all.length ? "All done ✓" : `${n} of ${all.length}`}</span>
+              <h2 className="flex-1 font-bold text-lg">{g.flag} {g.title}</h2>
+              <span className="text-sm font-medium text-gray-700">{n === all.length ? "All done ✓" : `${n} of ${all.length}`}</span>
             </div>
             <div className="mt-1.5 mb-3"><Bar value={n} of={all.length} /></div>
             <div className="rounded-2xl bg-white overflow-hidden" style={{ border: "1px solid #dfe7f3" }}>
               {g.songs.length > 1 && (
                 <button className={line} style={{ background: "#e3eefc" }} onClick={() => setDeck({ title: g.title, cards: all })}>
-                  <span className="flex-1 font-black">All {g.title} words</span>
-                  <span className="text-sm font-bold text-gray-700">{all.length} cards</span>
+                  <span className="flex-1 font-bold">All {g.title} words</span>
+                  <span className="text-sm font-medium text-gray-700">{all.length} cards</span>
                 </button>
               )}
               {g.songs.map((s) => (
@@ -175,7 +175,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
 
   const front = card && (englishFirst ? card.word.en : card.word.es)
   const back = card && (englishFirst ? card.word.es : card.word.en)
-  const big = "min-h-[56px] rounded-full font-black active:scale-95 transition-transform"
+  const big = "min-h-[56px] rounded-full font-bold active:scale-95 transition-transform"
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Flashcards: ${deck.title}`} data-testid="card-session"
@@ -183,8 +183,8 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
       <div className="max-w-md mx-auto min-h-full flex flex-col px-5 pb-5">
         <div className="flex items-center gap-3 py-3">
           <button onClick={onClose} aria-label="Close cards" className="w-11 h-11 -ml-2 flex items-center justify-center text-2xl text-gray-700">✕</button>
-          <p className="flex-1 font-black text-sm truncate">{deck.title}</p>
-          {!done && <span className="text-sm font-bold text-gray-600 tabular-nums">{index + 1} of {cards.length}</span>}
+          <p className="flex-1 font-bold text-sm truncate">{deck.title}</p>
+          {!done && <span className="text-sm font-medium text-gray-600 tabular-nums">{index + 1} of {cards.length}</span>}
         </div>
 
         {card ? (
@@ -194,9 +194,9 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
                 <button onClick={() => setFlipped((f) => !f)} data-testid="card"
                   className="w-full min-h-[300px] rounded-3xl px-6 py-14 flex flex-col items-center justify-center text-center active:scale-[0.98] transition-transform"
                   style={{ background: flipped ? "#0A75D3" : "#fff", color: flipped ? "#fff" : "#0f172a", border: "2px solid", borderColor: flipped ? "#0A75D3" : "#cfdcf0" }}>
-                  <span lang={englishFirst ? "en" : "es"} className={flipped ? "text-xl font-bold" : `font-black leading-tight ${front.length > 14 ? "text-3xl" : "text-4xl"}`}>{front}</span>
+                  <span lang={englishFirst ? "en" : "es"} className={flipped ? "text-xl font-bold" : `font-bold leading-tight ${front.length > 14 ? "text-3xl" : "text-4xl"}`}>{front}</span>
                   <span aria-live="polite">
-                    {flipped && <span lang={englishFirst ? "es" : "en"} className={`block mt-2 font-black leading-tight ${back.length > 14 ? "text-3xl" : "text-4xl"}`}>{back}</span>}
+                    {flipped && <span lang={englishFirst ? "es" : "en"} className={`block mt-2 font-bold leading-tight ${back.length > 14 ? "text-3xl" : "text-4xl"}`}>{back}</span>}
                   </span>
                   {!flipped && <span className="mt-6 text-base font-semibold text-gray-600">Tap to flip</span>}
                 </button>
@@ -205,7 +205,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
                     className="absolute top-3 right-3 w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#eef4fd" }}>🔊</button>
                 )}
               </div>
-              <button onClick={() => { setEnglishFirst((e) => !e); setFlipped(false) }} className="self-center min-h-[44px] mt-3 px-4 font-bold text-gray-700">
+              <button onClick={() => { setEnglishFirst((e) => !e); setFlipped(false) }} className="self-center min-h-[44px] mt-3 px-4 font-medium text-gray-700">
                 Show {englishFirst ? "Spanish" : "English"} first
               </button>
             </div>
@@ -218,7 +218,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           <>
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <Bunny className="h-24 w-24" />
-              <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-black mt-3 outline-none text-gray-900">You knew {cards.length - again.length} of {cards.length}</h2>
+              <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-bold mt-3 outline-none text-gray-900">You knew {cards.length - again.length} of {cards.length}</h2>
               <p className="text-gray-700 mt-1">{again.length ? "The rest are saved in My words." : "¡Excelente!"}</p>
               <p className="font-bold text-gray-900 mt-4">{deck.title}: you know {countKnown(known, deck.cards)} of {deck.cards.length}</p>
               <div className="w-56 mt-2"><Bar value={countKnown(known, deck.cards)} of={deck.cards.length} light /></div>
