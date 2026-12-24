@@ -3873,6 +3873,7 @@ export default function HablaBeat() {
         country,
         flag: SONG_COUNTRY_MAP[sec.songs[0]?.number]?.flag ?? "🌎",
         place: getCountryTheme(country).worldName,
+        topic: /^(AR|ER|IR)$/.test(sec.title) ? `${sec.title} Verbs` : sec.title,
         songs: sec.songs,
         done: sectionProgress(sec).done,
       }

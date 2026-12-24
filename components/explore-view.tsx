@@ -7,6 +7,8 @@ export type Stop = {
   country: string
   flag: string
   place: string
+  /** What this country teaches, worded as on the map. */
+  topic: string
   songs: { number: number; title: string }[]
   done: number
 }
@@ -92,6 +94,7 @@ export default function ExploreView(p: Props) {
                 <span>
                   <span className="block whitespace-nowrap font-extrabold leading-tight">{s.country}</span>
                   <span className="flex items-center gap-1 whitespace-nowrap text-sm font-medium text-slate-600">
+                    <span className="font-bold text-slate-800">{s.topic}</span> <span aria-hidden>·</span>
                     {done ? <><Check /> Done</> : i === index ? <><span aria-hidden className="text-xs">📍</span> Active</> : s.done > 0 ? `${s.done} of ${s.songs.length}` : `${s.songs.length} ${s.songs.length === 1 ? "song" : "songs"}`}
                   </span>
                 </span>
