@@ -1,6 +1,7 @@
 import { APP_STORE_URL, QR_CODE_IMAGE, SCREENS } from "@/lib/landing/content"
 import BeatPreview from "./beat-preview"
 import { AppStoreButton, Arrow, Phone, SiteLinks } from "./parts"
+import DancePad from "./dance-pad"
 import SongStrip from "./song-strip"
 import ThreeBeats from "./three-beats"
 import s from "./landing.module.css"
@@ -76,7 +77,10 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── 4. SONGS + TRUST BAR ── */}
+        {/* ── 4. DANCE PAD ── */}
+        <DancePad />
+
+        {/* ── 5. SONGS + TRUST BAR ── */}
         <section className="overflow-hidden bg-white px-5 py-20 sm:px-8 md:py-28">
           <SongStrip />
           <ul className={`${WRAP} mt-16 grid gap-8 md:grid-cols-3`}>
@@ -93,7 +97,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* ── 5. CLOSING CTA ── */}
+      {/* ── 6. CLOSING CTA ── */}
       <footer className="bg-[#ffcb2e] px-5 pt-20 sm:px-8 md:pt-28">
         <div className={`${WRAP} flex items-center justify-between gap-12`}>
           <div className={s.reveal}>
