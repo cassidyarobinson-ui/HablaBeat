@@ -91,3 +91,11 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 - [ ] TV view on: a song turns sideways, and the app is upright again on Songs. Try it with Portrait Lock on too.
 - [ ] TV view off: turning the phone sideways never rotates the app, including right at launch.
 - [ ] On the TV, by HDMI adapter and by Screen Mirroring: steps feel in time with the music.
+
+**Daily habit (new after 1.1)**
+- [ ] Finish a song: stars and words, then the streak, then the reminder offer the first time.
+- [ ] Say yes to a reminder. It arrives at that time, and stays quiet on a day whose song is done.
+- [ ] Say no in the iPhone's permission box: the app explains how to turn it on later.
+- [ ] Finish a country: the stamp shows, and Share my stamp opens the share sheet with a picture.
+- [ ] Buy an outfit: the bunny wears it on the home screen after reopening the app.
+- [ ] Open song 6 or later on a slow connection: the word match shows, and the song waits for Play.

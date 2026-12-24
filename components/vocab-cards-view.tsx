@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { recordAnswer, useComprehension, weakWords } from "@/lib/songs/comprehension"
 import { isKnown, setCardKnown, useKnownCards } from "@/lib/songs/cards"
 import { SONG_WORDS, type RecallWord } from "@/lib/songs/words"
+import { canSpeak, speak } from "@/lib/speak"
+import Bunny from "./bunny"
 
 type Song = { number: number; title: string }
 export type Group = { title: string; flag: string; songs: Song[] }
@@ -30,19 +32,6 @@ const groupDeck = (g: Group): Card[] => {
     const key = word.es.toLowerCase()
     return !seen.has(key) && seen.add(key)
   })
-}
-
-const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window
-/** Reads a word aloud with the phone's own Spanish voice. */
-function speak(text: string) {
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").startsWith("es"))
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = "es-MX"
-  const voice = voices.find((v) => /es.MX/.test(v.lang)) ?? voices.find((v) => /es.(US|419)/.test(v.lang)) ?? voices[0]
-  if (voice) u.voice = voice
-  u.rate = 0.85
-  speechSynthesis.cancel()
-  speechSynthesis.speak(u)
 }
 
 const countKnown = (known: ReadonlySet<string>, cards: Card[]) => cards.filter((c) => isKnown(known, c.word.es)).length
@@ -228,8 +217,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
         ) : (
           <>
             <div className="flex-1 flex flex-col items-center justify-center text-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/me-bunny.svg" alt="" className="w-24 h-24 object-contain" />
+              <Bunny className="h-24 w-24" />
               <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-black mt-3 outline-none text-gray-900">You knew {cards.length - again.length} of {cards.length}</h2>
               <p className="text-gray-700 mt-1">{again.length ? "The rest are saved in My words." : "¡Excelente!"}</p>
               <p className="font-bold text-gray-900 mt-4">{deck.title}: you know {countKnown(known, deck.cards)} of {deck.cards.length}</p>

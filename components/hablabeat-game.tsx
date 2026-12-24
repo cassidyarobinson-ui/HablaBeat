@@ -1,9 +1,8 @@
 "use client"
 
-import { isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
+import { downloadSong, isApp, SITE, songMB, songMinutes, useSongFiles } from "@/lib/songs/downloads"
 import BottomNav, { type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
-import { useComprehension } from "@/lib/songs/comprehension"
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import dynamic from "next/dynamic"
@@ -23,6 +22,14 @@ const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { 
 const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr: false })
 import { SectionCards } from "@/components/vocab-cards-view"
 import ExploreView from "@/components/explore-view"
+import TodayCard from "./today-card"
+import BunnyCloset from "./bunny-closet"
+import RecallTest from "./recall-test"
+import CelebrationView, { clock, ReminderScreen, type Celebration } from "./celebrations"
+import { gradeStars, Stars } from "./song-results"
+import { dayKey, finishReview, finishSong, useDaily } from "@/lib/daily"
+import { dailyReview, useComprehension } from "@/lib/songs/comprehension"
+import { canRemind, getReminder, markAsked, syncReminders, wasAsked } from "@/lib/reminders"
 const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
@@ -164,8 +171,6 @@ const THEME_GRADIENTS: Record<string, string> = {
 }
 
 // Song descriptions for Song Page + Dance carousel
-/** YYYY-MM-DD where the player is, so evening practice counts for today. */
-const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 
 const SONG_DESCRIPTIONS: Record<number, string> = {
   1:"The alphabet letters",2:"The special letters",3:"Vowel sounds",4:"Body parts and face vocab",5:"Clothing words",6:"Family members",7:"Jobs and careers vocab",8:"Vowels with a unicorn twist",9:"Pets and animals vocab",10:"Animal habitats and homes",11:"Rooms in your house",12:"Where is it? location words",13:"Giving and following directions",14:"Numbers one through twenty",15:"Counting by tens to one hundred",16:"Days, months, and seasons",17:"Telling time",18:"Colors",19:"Feelings and emotions",20:"Hunger and thirst expressions",21:"Fruit names",22:"Vegetable names",23:"Breakfast, lunch, and dinner",24:"Ordering and asking for things",25:"AR verbs conjugation",26:"Gustar — to like something",27:"Estar — to be (temporary)",28:"ER verbs conjugation",29:"Tener — to have",30:"Ser — to be (permanent)",31:"IR verbs conjugation",32:"IR — to go places",33:"Decir — to say or tell",34:"When to use preterite tense",35:"AR verbs in the past",36:"ER and IR verbs in the past",37:"Irregular past tense verbs",38:"Imperfect tense for the past",39:"Irregular imperfect verbs",40:"Imperfect vs preterite tense",41:"Future tense",42:"Irregular future tense verbs",43:"Conditional — would do something",44:"Irregular conditional verbs",45:"Personal and reflexive pronouns",46:"Direct and indirect object pronouns",47:"Commands and instructions",48:"Por vs para — tricky prepositions",49:"Subjunctive mood basics",50:"Fun phrases and expressions",
@@ -1671,7 +1676,7 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
-  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "words" | "all" | "cards" | "pad">("dashboard")
+  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "words" | "all" | "cards" | "pad" | "closet">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
   const [allScores, setAllScores] = useState(false)
@@ -1709,7 +1714,7 @@ export default function HablaBeat() {
   useEffect(() => {
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return
-      const today = localDay(new Date())
+      const today = dayKey(new Date())
       setDailyTimeSeconds(prev => {
         const next = { ...prev, [today]: (prev[today] ?? 0) + 30 }
         try { localStorage.setItem("hablabeat-daily-time", JSON.stringify(next)) } catch {}
@@ -1757,9 +1762,6 @@ export default function HablaBeat() {
   const [bestGrades, setBestGrades] = useState<Record<number, string>>({})
   const [songPlayCounts, setSongPlayCounts] = useState<Record<number, number>>({})
   const [popHighScores, setPopHighScores] = useState<Record<number, number>>({})
-  // When a country becomes fully cleared on this most-recent game-end, this
-  // holds the country name so a stamp-on-passport animation overlay can play.
-  const [freshStampCountry, setFreshStampCountry] = useState<string | null>(null)
   const [flyHighScores, setFlyHighScores] = useState<Record<number, number>>({})
 
   // Challenge pre-select state
@@ -1777,8 +1779,13 @@ export default function HablaBeat() {
   // Streak + challenge stats
   const [totalChallengesSent, setTotalChallengesSent] = useState(0)
   const [challengesWon, setChallengesWon] = useState(0)
-  const [dailyStreak, setDailyStreak] = useState(0)
-  const [lastPlayDate, setLastPlayDate] = useState("") // YYYY-MM-DD
+  const daily = useDaily()
+  const dailyStreak = daily.streak
+  // Screens shown one after another when a song is finished.
+  const [celebrations, setCelebrations] = useState<Celebration[]>([])
+  const [reminderOpen, setReminderOpen] = useState(false)
+  const [review, setReview] = useState<ReturnType<typeof dailyReview> | null>(null)
+  useEffect(() => { void syncReminders(daily.songDone).catch(() => {}) }, [daily.songDone, daily.today])
 
   // Bank tab toggle
   const [bankTab, setBankTab] = useState<"worlds" | "items">("worlds")
@@ -1825,10 +1832,21 @@ export default function HablaBeat() {
     ),
   )
 
+  /** The first song on the route not played yet, starting after the last one played. */
+  const nextNewSong = () => {
+    const at = allSongs.findIndex((x) => x.number === lastPlayedSongNumber)
+    return [...allSongs.slice(at + 1), ...allSongs.slice(0, at + 1)].find((x) => !((popHighScores[x.number] ?? 0) > 0))
+  }
+  // Get the next song onto the phone early, so most songs start without a wait.
+  const upNext = Object.keys(popHighScores).length > 0 ? nextNewSong()?.number : undefined
+  useEffect(() => {
+    if (upNext && isApp() && navigator.onLine) void downloadSong(upNext, { first: false })
+  }, [upNext])
+
   // ── Gamepad / dance mat navigation on hub screens ──
   const navViews = ["songs", "coins", "dance", "song"] as const
   // Lists and the pad page handle their own input; a step there must not open a country.
-  const isOnHub = navViews.includes(currentView as any) && (currentView !== "songs" || homeView === "map" || homeView === "dashboard")
+  const isOnHub = celebrations.length === 0 && !review && !reminderOpen && navViews.includes(currentView as any) && (currentView !== "songs" || homeView === "map" || homeView === "dashboard")
 
   const [danceLaunchPending, setDanceLaunchPending] = useState(false)
   const [danceArrowFlash, setDanceArrowFlash] = useState<"left" | "right" | null>(null)
@@ -2018,26 +2036,6 @@ export default function HablaBeat() {
     setActivePointer(loadPersisted("hablabeat-active-pointer", "pointer-bunny"))
     setLunasPurse(loadPersisted("hablabeat-lunas-purse", []))
     setLeaderboard(loadPersisted("hablabeat-leaderboard", []))
-    const savedStreak = loadPersisted("hablabeat-daily-streak", 0)
-    const savedLastPlay = loadPersisted("hablabeat-last-play-date", "")
-    // Update daily streak on app open
-    const today = new Date().toISOString().slice(0, 10)
-    if (!savedLastPlay) {
-      setDailyStreak(1)
-      setLastPlayDate(today)
-    } else {
-      const diffDays = Math.round((new Date(today).getTime() - new Date(savedLastPlay).getTime()) / 86400000)
-      if (diffDays === 0) {
-        setDailyStreak(savedStreak)
-        setLastPlayDate(savedLastPlay)
-      } else if (diffDays === 1) {
-        setDailyStreak(savedStreak + 1)
-        setLastPlayDate(today)
-      } else {
-        setDailyStreak(1)
-        setLastPlayDate(today)
-      }
-    }
   }, [])
 
   // Persist stats when they change
@@ -2051,8 +2049,6 @@ export default function HablaBeat() {
   useEffect(() => { localStorage.setItem("hablabeat-user-photo", JSON.stringify(userPhoto)) }, [userPhoto])
   useEffect(() => { localStorage.setItem("hablabeat-challenges-sent", JSON.stringify(totalChallengesSent)) }, [totalChallengesSent])
   useEffect(() => { localStorage.setItem("hablabeat-challenges-won", JSON.stringify(challengesWon)) }, [challengesWon])
-  useEffect(() => { localStorage.setItem("hablabeat-daily-streak", JSON.stringify(dailyStreak)) }, [dailyStreak])
-  useEffect(() => { localStorage.setItem("hablabeat-last-play-date", JSON.stringify(lastPlayDate)) }, [lastPlayDate])
   useEffect(() => { localStorage.setItem("hablabeat-challenge-coins", JSON.stringify(challengeCoins)) }, [challengeCoins])
   useEffect(() => { localStorage.setItem("hablabeat-store-owned", JSON.stringify(storeOwned)) }, [storeOwned])
   useEffect(() => { localStorage.setItem("hablabeat-active-pointer", JSON.stringify(activePointer)) }, [activePointer])
@@ -2483,7 +2479,10 @@ export default function HablaBeat() {
     // unfinished before, and this game-end completes the last remaining one.
     // Done before setPopHighScores so we read the pre-update state cleanly.
     const country = SONG_COUNTRY_MAP[songNum]?.country
-    if (country && bank > 0 && (popHighScores[songNum] ?? 0) === 0) {
+    const next: Celebration[] = []
+    const day = finishSong(songNum)
+    if (day.first) next.push({ kind: "streak", streak: day.streak, saved: day.saved })
+    if (country && (popHighScores[songNum] ?? 0) === 0) {
       const songsInCountry = Object.entries(SONG_COUNTRY_MAP)
         .filter(([, d]) => d.country === country)
         .map(([n]) => Number(n))
@@ -2491,14 +2490,19 @@ export default function HablaBeat() {
         n => n === songNum || (popHighScores[n] ?? 0) > 0,
       )
       if (everyOtherCleared) {
-        setFreshStampCountry(country)
+        next.push({ kind: "stamp", country })
       }
     }
     // Track Pop high score per song
     setPopHighScores(prev => {
-      if (bank > (prev[songNum] || 0)) return { ...prev, [songNum]: bank }
+      // Finishing counts as done, even when no word was caught.
+      const best = Math.max(bank, 1)
+      if (best > (prev[songNum] || 0)) return { ...prev, [songNum]: best }
       return prev
     })
+    if (canRemind() && !wasAsked()) next.push({ kind: "reminder" })
+    // "Play again" keeps what is already waiting; a new streak replaces nothing.
+    setCelebrations((old) => [...old, ...next.filter((n) => !old.some((o) => o.kind === n.kind))])
     // Mirror to backend (no-op when signed out)
     trackComplete(songNum, "play", { score: bank, xp: flow })
     // Queue leaderboard entry — user will enter name on leaderboard page
@@ -2965,12 +2969,15 @@ export default function HablaBeat() {
         totalVocabBank={totalVocabBank}
         bestFlow={bestFlow}
         initialChallengePhone={friendPhone}
-        onBack={() => { setCurrentView(launchedFromDance ? "song" : "songs"); setFriendPhone(""); setLaunchedFromDance(false) }}
+        onBack={() => { if (celebrations.length > 0) setHomeView("dashboard"); setCurrentView(launchedFromDance && celebrations.length === 0 ? "song" : "songs"); setFriendPhone(""); setLaunchedFromDance(false) }}
         onNextSong={(() => {
           const next = allSongs[allSongs.findIndex((s) => s.number === currentSong.number) + 1]
           return next && (() => handlePlayDDR(next.id, next.categoryId, next.sectionId))
         })()}
         onGameEnd={handleDDRGameEnd}
+        place={SONG_COUNTRY_MAP[currentSong.number]?.country ?? ""}
+        celebrating={celebrations.length > 0}
+        onContinue={() => { setCurrentView("songs"); setHomeView("dashboard"); setFriendPhone(""); setLaunchedFromDance(false) }}
         onChallengeSent={handleChallengeSent}
         activeTheme={activeTheme}
         activePointer={activePointer}
@@ -3520,7 +3527,7 @@ export default function HablaBeat() {
   }
 
   // ── FULLSCREEN TABS — Passport / Favorites and lists ──────────────────────
-  if (currentView === "songs" && (homeView === "passport" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
+  if (currentView === "songs" && (homeView === "passport" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad" || homeView === "closet")) {
     const TabHeader = ({ title, tab }: { title: string; tab?: NavTab }) => (
       <>
       {tab && <BottomNav tab={tab} onChange={setHomeView} />}
@@ -3583,6 +3590,12 @@ export default function HablaBeat() {
                 </div>
               ))}
             </div>
+            {canRemind() && (
+              <button onClick={() => setReminderOpen(true)} data-testid="reminder-row" className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold text-gray-900" style={{ border: "1px solid #dfe7f3" }}>
+                <span aria-hidden>⏰</span><span className="flex-1">Daily reminder</span><span className="font-semibold text-gray-700">{getReminder() ? clock(getReminder()!) : "Off"}</span><span aria-hidden className="text-xl font-black text-gray-700">›</span>
+              </button>
+            )}
+            {reminderOpen && <ReminderScreen onNext={() => { markAsked(); setReminderOpen(false) }} />}
             <h2 className="text-lg font-black text-gray-900 mt-5 mb-2 px-1">Favorites</h2>
             <div className="rounded-2xl bg-white overflow-hidden" data-testid="favorites" style={{ border: "1px solid #dfe7f3" }}>
               {favoriteSongs.size === 0 && <p className="px-4 py-4 text-gray-700">Tap the ☆ next to a song title to keep it here.</p>}
@@ -3660,7 +3673,7 @@ export default function HablaBeat() {
               const buckets: { date: string; mins: number; label: string }[] = []
               for (let i = days - 1; i >= 0; i--) {
                 const d = new Date(today); d.setDate(today.getDate() - i)
-                const key = localDay(d)
+                const key = dayKey(d)
                 const secs = dailyTimeSeconds[key] ?? 0
                 const mins = Math.round(secs / 60)
                 const label = progressRange === "week"
@@ -3751,7 +3764,7 @@ export default function HablaBeat() {
                           <div className="text-[11px] text-gray-600 font-semibold">Song {row.num}</div>
                         </div>
                         <div className="font-black text-sm" style={{ color: "#f59e0b" }}>💰 {row.score}</div>
-                        {bestGrades[row.num] && <span className="text-[10px] font-black px-2 py-0.5 rounded-full" style={{ background: "rgba(74,124,219,0.15)", color: "#4a7cdb" }}>{bestGrades[row.num]}</span>}
+                        {bestGrades[row.num] && <span className="text-sm" style={{ color: "#A85B00" }}><Stars n={gradeStars(bestGrades[row.num])} /></span>}
                       </button>
                     )
                   })}
@@ -3779,6 +3792,21 @@ export default function HablaBeat() {
     }
 
     // Dance pad — check a pad and get on the TV
+    if (homeView === "closet") {
+      return (
+        <div className="min-h-screen" style={{ background: "linear-gradient(#ffffff,#e3effb)" }}>
+          <TabHeader title="Bunny's closet" />
+          <BunnyCloset coins={totalVocabBank} owned={storeOwned} onBuy={(key, cost) => {
+            if (totalVocabBank < cost || storeOwned.includes(key)) return
+            setStoreOwned((prev) => [...prev, key])
+            setTotalVocabBank(totalVocabBank - cost)
+            // Saved here because the effect above skips a balance of 0.
+            localStorage.setItem("hablabeat-total-vocab-bank", JSON.stringify(totalVocabBank - cost))
+          }} />
+        </div>
+      )
+    }
+
     if (homeView === "pad") {
       return (
         <div className="min-h-screen" style={{ background: "#eef4fd" }}>
@@ -3885,6 +3913,22 @@ export default function HablaBeat() {
   if (currentView === "songs" && homeView === "dashboard") {
     const { allSecs, missionSec, missionCat, missionCountry, stops } = getRoute()
     const songOf = (n: number) => missionSec.songs.find((x: any) => x.number === n)
+
+    // Today's song: the one finished today, else the next new one from where the
+    // player left off, else a different favorite of the route each day.
+    const isPlayed = (n: number) => (popHighScores[n] ?? 0) > 0
+    const fresh = nextNewSong()
+    const todaySong = (daily.songDone && allSongs.find((x) => x.number === daily.song))
+      || fresh || allSongs[new Date().getDate() % allSongs.length]
+    const played = allSongs.filter((x) => isPlayed(x.number)).map((x) => x.number)
+    const todayWords = dailyReview(comprehension, daily.songDone && daily.song ? [daily.song, ...played] : played)
+    const todayCard = (
+      <TodayCard song={{ title: todaySong.title, topic: SONG_DESCRIPTIONS[todaySong.number] }}
+        songDone={daily.songDone} reviewDone={daily.reviewDone} reviewCount={todayWords.length}
+        minutes={(daily.songDone ? 0 : songMinutes(todaySong.number)) + (daily.reviewDone ? 0 : 1)}
+        onSong={() => handlePlayDDR(todaySong.id, todaySong.categoryId, todaySong.sectionId)}
+        onReview={() => setReview(todayWords)} />
+    )
 
     const bunnyOverlay = (
       <>
@@ -4004,84 +4048,40 @@ export default function HablaBeat() {
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
           cards={<SectionCards key={missionSec.id} group={{ title: missionSec.title, flag: "", songs: missionSec.songs }} />}
           onPad={() => setHomeView("pad")}
+          streak={dailyStreak}
+          coins={totalVocabBank}
+          onCoins={() => { setHomeView("closet"); window.scrollTo(0, 0) }}
+          onPassport={() => { setHomeView("passport"); window.scrollTo(0, 0) }}
+          today={todayCard}
         />
+        {review && (
+          <RecallTest title="Today's words" practice={review} daily onClose={(r) => {
+            setReview(null)
+            if (!r.finished) return
+            finishReview()
+            if (!daily.reviewDone && r.correct > 0) setTotalVocabBank((prev) => prev + r.correct * 2)
+          }} />
+        )}
+        {celebrations[0] && (
+          <CelebrationView key={celebrations[0].kind} item={celebrations[0]} onNext={() => {
+            const [now, ...rest] = celebrations
+            setCelebrations(rest)
+            if (now.kind === "reminder") markAsked()
+            if (now.kind === "stamp") {
+              const at = stops.findIndex((x: { country: string }) => x.country === now.country)
+              if (stops[at + 1]) { setDashboardSectionOverride(stops[at + 1].id); setFocusedSongNumber(null) }
+            }
+            window.scrollTo(0, 0)
+          }} stamp={(country) => {
+            const at = stops.findIndex((x: { country: string }) => x.country === country)
+            return {
+              country, flag: stops[at]?.flag ?? "", songs: stops[at]?.songs.length ?? 0,
+              stamps: stops.filter((x: { done: number; songs: unknown[] }) => x.done === x.songs.length).length, countries: stops.length,
+              next: stops[at + 1]?.country ?? null,
+            }
+          }} />
+        )}
         <BottomNav tab="map" onChange={setHomeView} />
-
-        {/* ── Passport stamp animation — plays for a couple of seconds when
-            the user clears the final song of a country. */}
-        {freshStampCountry && (() => {
-          const COUNTRY_CODE: Record<string, string> = {
-            "Mexico": "mx", "Guatemala": "gt", "El Salvador": "sv", "Honduras": "hn",
-            "Nicaragua": "ni", "Costa Rica": "cr", "Panama": "pa", "Puerto Rico": "pr",
-            "Dominican Republic": "do", "Cuba": "cu", "Colombia": "co",
-            "Venezuela": "ve", "Ecuador": "ec", "Peru": "pe", "Bolivia": "bo",
-            "Paraguay": "py", "Uruguay": "uy", "Chile": "cl", "Argentina": "ar",
-          }
-          const code = COUNTRY_CODE[freshStampCountry]
-          const INK = "#1e3a8a"
-          return (
-            <div
-              className="fixed inset-0 z-[300] flex items-center justify-center stamp-shake"
-              style={{ background: "rgba(15,23,42,0.55)", backdropFilter: "blur(2px)" }}
-              onClick={() => setFreshStampCountry(null)}
-            >
-              {/* Passport "page" */}
-              <div className="relative rounded-2xl px-8 py-10" style={{
-                background: "#fdfbf5",
-                width: "min(80vw, 320px)",
-                aspectRatio: "1 / 1",
-                boxShadow: "0 18px 60px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(30,58,138,0.15)",
-              }}>
-                {/* The country's outline as inked stamp — appears with the slam */}
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="stamp-drop relative" style={{ width: "70%", height: "70%" }}>
-                    {/* Circular stamp ring */}
-                    <div className="stamp-ink absolute inset-0" style={{
-                      border: `4px solid ${INK}`,
-                      borderRadius: "50%",
-                      filter: `drop-shadow(0 1px 0 ${INK}33)`,
-                    }} />
-                    {code && (
-                      <div className="stamp-ink absolute inset-0 m-auto" style={{
-                        width: "60%",
-                        height: "60%",
-                        backgroundColor: INK,
-                        WebkitMaskImage: `url(/images/countries/${code}.svg)`,
-                        maskImage: `url(/images/countries/${code}.svg)`,
-                        WebkitMaskRepeat: "no-repeat",
-                        maskRepeat: "no-repeat",
-                        WebkitMaskPosition: "center",
-                        maskPosition: "center",
-                        WebkitMaskSize: "contain",
-                        maskSize: "contain",
-                        top: "10%",
-                      }} />
-                    )}
-                    <div className="stamp-ink absolute left-0 right-0 text-center font-black uppercase" style={{
-                      bottom: "8%",
-                      color: INK,
-                      letterSpacing: "0.15em",
-                      fontSize: "clamp(11px, 3vw, 14px)",
-                    }}>
-                      {freshStampCountry}
-                    </div>
-                    <div className="stamp-ink absolute left-0 right-0 text-center font-black" style={{
-                      top: "6%",
-                      color: INK,
-                      letterSpacing: "0.2em",
-                      fontSize: "clamp(9px, 2.4vw, 11px)",
-                    }}>
-                      ★ STAMPED ★
-                    </div>
-                  </div>
-                </div>
-                <div className="absolute bottom-3 left-0 right-0 text-center text-[11px] font-bold" style={{ color: INK + "99" }}>
-                  Tap anywhere to dismiss
-                </div>
-              </div>
-            </div>
-          )
-        })()}
 
         {/* ── World placeholder modal — future end-of-country mini-game ─────── */}
         {worldPlaceholder && (

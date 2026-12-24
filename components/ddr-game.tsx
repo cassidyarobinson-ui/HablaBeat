@@ -17,6 +17,7 @@ import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
 import { getTvView, turnSideways } from "@/lib/tv-view"
 import PadSetup from "./pad-setup"
 import RecallTest from "./recall-test"
+import SongResults from "./song-results"
 import { SongLoader, useSongAudio } from "./song-loader"
 import { hasRecall } from "@/lib/songs/quiz"
 import { saveForLater } from "@/lib/songs/comprehension"
@@ -48,7 +49,10 @@ interface Note {
   timestamp: number
   duration: number
   lane: number
+  /** Gone from the screen: caught, or missed and fallen away. */
   hit: boolean
+  /** Really tapped by the player. */
+  caught?: boolean
   missed: boolean
   id: string
   isFill?: boolean
@@ -189,6 +193,10 @@ interface DDRGameProps {
   initialChallengePhone?: string  // pre-filled from challenge button flow
   onBack: () => void
   onNextSong?: () => void
+  /** A streak, stamp or reminder screen is waiting after the results. */
+  celebrating?: boolean
+  onContinue?: () => void
+  place?: string
   onGameEnd?: (songNumber: number, flow: number, bank: number, grade: string) => void
   onChallengeSent?: () => void
   activeTheme?: string
@@ -296,7 +304,7 @@ const SONG_KEYWORDS: Record<number, Set<string>> = {
   50: new Set(["onda","padre","órale","manches","guay","chévere","bacán","vale","aguas","frases","vas","encajar","feliz","también","libro","amigo","bien","chido","rollo","ruido","serio","va","creo","ajá","jerga","lugar","hablas","flow","natural","hablar","méxico","españa","chile","perú","eres","tú","bueno","parte","club","sí","ahora","hablo","viviera","cancún","preguntan","aprendiste","fácil","rola","listo"]),
 }
 
-export default function DDRGame({ songNumber, songTitle, userName = "", userPhoto = "", totalChallengesSent = 0, challengesWon = 0, dailyStreak = 0, totalVocabBank = 0, bestFlow = 0, initialChallengePhone = "", onBack, onNextSong, onGameEnd, onChallengeSent, activeTheme = "theme-default", activePointer = "pointer-bunny", storeOwned = ["pointer-bunny"], onEquipTheme, onEquipPointer, danceMode = false, onOpenBank, onRecallCoins }: DDRGameProps) {
+export default function DDRGame({ songNumber, songTitle, userName = "", userPhoto = "", totalChallengesSent = 0, challengesWon = 0, dailyStreak = 0, totalVocabBank = 0, bestFlow = 0, initialChallengePhone = "", onBack, onNextSong, celebrating = false, onContinue, place = "", onGameEnd, onChallengeSent, activeTheme = "theme-default", activePointer = "pointer-bunny", storeOwned = ["pointer-bunny"], onEquipTheme, onEquipPointer, danceMode = false, onOpenBank, onRecallCoins }: DDRGameProps) {
   const [gameState, setGameState] = useState<"loading" | "setup" | "playing" | "error" | "ended">("loading")
   const hasSeenTutorial = typeof window !== "undefined" && localStorage.getItem("hablabeat-tutorial-done") === "true"
   const [tutorialStep, setTutorialStep] = useState(hasSeenTutorial ? 5 : 0)
@@ -825,6 +833,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       : closest.isFill ? (LANE_SPANISH[closest.lane] || closest.text) : closest.text
 
     closest.hit = true
+    closest.caught = true
     // Native haptic tap on each successful hit — stronger for a Perfect
     buzz(isPerfect ? ImpactStyle.Medium : ImpactStyle.Light)
     scoreRef.current += points
@@ -912,6 +921,11 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     return () => window.removeEventListener("keydown", handleKey)
   }, [gameState, handleLaneHit])
 
+  // After the results: the celebration if there is one, then the next song.
+  const goOn = celebrating && onContinue ? { label: "Continue", run: onContinue }
+    : onNextSong ? { label: "Next song", run: onNextSong }
+    : { label: "Songs", run: onBack }
+
   // Gamepad / dance mat input — always polling so pad is detected immediately
   const padLaneMap: Record<string, number> = { left: 0, down: 1, up: 2, right: 3 }
   useGamepad({
@@ -932,7 +946,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
         if (lane !== undefined) handleLaneHit(lane)
       } else if (gameState === "ended" && recall !== "open" && Date.now() - endedAtRef.current > 2500) {
         // The wait keeps the last steps of the song from picking for you.
-        if (btn === "right" || btn === "start") onNextSong?.()
+        if (btn === "right" || btn === "start") goOn.run()
         else if (btn === "left") resetGame()
       }
     },
@@ -1464,32 +1478,12 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
 
   // END SCREEN
   if (gameState === "ended") {
-    const { grade, color: gradeColor } = getGrade()
     return (
-      <div className="fixed inset-0 safe-screen text-gray-800 overflow-y-auto" style={{
-        background: "linear-gradient(160deg, #e8f0fe 0%, #dbe6f8 20%, #c9d9f2 40%, #b8cded 60%, #a7c1e8 80%, #96b5e3 100%)",
-        zIndex: 50,
-      }}>
-        <div className="max-w-md mx-auto px-5 py-4 text-center flex flex-col items-center w-full min-h-full justify-center" data-testid="results">
-          <p className="text-sm font-black" style={{ color: "#1f4fa3" }}>{songTitle}</p>
-
-          <div className="relative w-28 h-28 flex-shrink-0 mt-2">
-            <Image src="/images/trophy.png" alt="" width={224} height={224} className="w-full h-full object-contain" />
-            <span className="absolute top-[18%] inset-x-0 text-4xl font-black" style={{ color: "#1a1a1a" }} aria-label={`Grade ${grade}`}>{grade}</span>
-          </div>
-          <h1 className="text-2xl font-black mt-1 text-gray-900">
-            {/^[AB]/.test(grade) ? "¡Excelente!" : /^[CD]/.test(grade) ? "¡Bien hecho!" : "Good start. Try it slower?"}
-          </h1>
-
-          <div className="w-full mt-3 flex gap-2">
-            {([["Words hit", `${totalHits} of ${notesRef.current.length}`], ["Best streak", maxCombo], ["Coins", `+${score}`]] as const).map(([label, value]) => (
-              <div key={label} className="flex-1 rounded-2xl px-1 py-2.5" style={{ background: "rgba(255,255,255,0.7)" }}>
-                <div className="font-black text-gray-900 text-lg leading-tight tabular-nums">{value}</div>
-                <div className="text-gray-700 text-[13px] font-semibold">{label}</div>
-              </div>
-            ))}
-          </div>
-
+      <div className="fixed inset-0 safe-screen overflow-y-auto" style={{ background: "linear-gradient(#ffffff,#e3effb)", zIndex: 50 }}>
+        <SongResults place={place} title={songTitle} notes={notesRef.current} best={maxCombo} coins={score} pad={padConnected}
+          primary={goOn.label} onPrimary={goOn.run} onAgain={resetGame} onSongs={onBack}
+          onSlower={() => { setSpeed("slower"); resetGame() }}
+          onChallenge={handleChallenge} challengeText={linkCopied ? "Challenge ready to send" : "Challenge a friend"}>
           {onRecallCoins && hasRecall(songNumber) && recall !== "hidden" && recall !== "open" && (
             <div className="w-full mt-4 rounded-2xl bg-white p-4 text-left" data-testid="recall-offer">
               {recall === "offer" ? (
@@ -1507,21 +1501,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
               )}
             </div>
           )}
-
-          <div className="w-full mt-4 space-y-2">
-            {padConnected && <p className="text-sm font-bold text-gray-800">On your pad: {onNextSong ? "→ next song, " : ""}← play again</p>}
-            {onNextSong && (
-              <button onClick={onNextSong} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Next song</button>
-            )}
-            <div className="flex gap-2">
-              <button onClick={resetGame} className="flex-1 min-h-[48px] rounded-full font-black bg-white text-gray-900 active:scale-95 transition-transform">Play again</button>
-              <button onClick={onBack} className="flex-1 min-h-[48px] rounded-full font-black bg-white text-gray-900 active:scale-95 transition-transform">Songs</button>
-            </div>
-            <button onClick={handleChallenge} className="w-full min-h-[48px] rounded-full font-bold active:scale-95 transition-transform" style={{ color: "#1f4fa3" }}>
-              {linkCopied ? "Challenge ready to send" : "Challenge a friend"}
-            </button>
-          </div>
-        </div>
+        </SongResults>
 
         {recall === "open" && (
           <RecallTest title={songTitle} song={songNumber} onCoins={onRecallCoins}

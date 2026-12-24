@@ -4,6 +4,9 @@
 // grade or stamp. Saved on this phone only. Every attempt has its own id so a
 // future sync can send attempts more than once without double counting.
 import { useSyncExternalStore } from "react"
+import { addDays, dayKey } from "@/lib/daily"
+import { hasRecall } from "./quiz"
+import { SONG_WORDS, type RecallWord } from "./words"
 
 export type Mastery = "not_started" | "learning" | "mastered"
 
@@ -15,6 +18,9 @@ export interface WordStat {
   /** Correct answers in a row. A word leaves the practice list at 2. */
   streak: number
   lastSeenAt: string
+  /** Day a missed word comes back, and how many reviews it has passed. */
+  due?: string
+  step?: number
 }
 
 export interface RecallAttempt {
@@ -96,6 +102,18 @@ const emptySong = (): SongComprehension => ({
 })
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA")
 
+/** A missed word comes back after 1 day, then 3, then 7. */
+const STEPS = [1, 3, 7]
+function schedule(old: WordStat | undefined, correct: boolean): Pick<WordStat, "due" | "step"> {
+  const today = dayKey()
+  if (!correct) return { step: 0, due: addDays(today, STEPS[0]) }
+  // Missed before this schedule existed: treat it as due now.
+  const due = old && (old.due ?? (isWeak(old) ? today : undefined))
+  if (!old || !due || due > today) return { due: old?.due, step: old?.step }
+  const step = (old.step ?? 0) + 1
+  return step < STEPS.length ? { step, due: addDays(today, STEPS[step]) } : {}
+}
+
 /** Saved after every answer, so leaving halfway keeps what was learned. */
 export function recordAnswer(song: number, word: { es: string; en: string }, correct: boolean) {
   const s = load()
@@ -108,6 +126,7 @@ export function recordAnswer(song: number, word: { es: string; en: string }, cor
     correct: (old?.correct ?? 0) + (correct ? 1 : 0),
     streak: correct ? (old?.streak ?? 0) + 1 : 0,
     lastSeenAt: new Date().toISOString(),
+    ...schedule(old, correct),
   }
   save({
     ...s,
@@ -175,6 +194,26 @@ export function weakWords(s: ComprehensionStore): { song: number; word: WordStat
   return Object.entries(s.songs)
     .flatMap(([n, sc]) => Object.values(sc.words).filter(isWeak).map((word) => ({ song: Number(n), word })))
     .sort((a, b) => a.word.correct / a.word.seen - b.word.correct / b.word.seen)
+}
+
+/** Five words for today: missed words that are due, then words from songs already played. */
+export function dailyReview(s: ComprehensionStore, played: number[], size = 5): { song: number; word: RecallWord }[] {
+  const today = dayKey()
+  const out: { song: number; word: RecallWord }[] = []
+  const add = (song: number, word: RecallWord) => {
+    if (out.length < size && !out.some((o) => o.word.es.toLowerCase() === word.es.toLowerCase())) out.push({ song, word })
+  }
+  Object.entries(s.songs)
+    .flatMap(([n, sc]) => Object.values(sc.words).map((w) => ({ song: Number(n), w, due: w.due ?? (isWeak(w) ? today : "") })))
+    .filter((x) => x.due && x.due <= today)
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .forEach((x) => add(x.song, { es: x.w.es, en: x.w.en }))
+  const seen = (song: number, w: RecallWord) => s.songs[song]?.words[w.es]?.seen ?? 0
+  played.filter(hasRecall)
+    .flatMap((song) => SONG_WORDS[song].map((word) => ({ song, word, order: seen(song, word) + Math.random() })))
+    .sort((a, b) => a.order - b.order)
+    .forEach((x) => add(x.song, x.word))
+  return out
 }
 
 /** The shape a future account sync would send. Nothing is sent today. */

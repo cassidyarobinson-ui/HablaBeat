@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react"
 import { recordAnswer, recordAttempt, useComprehension } from "@/lib/songs/comprehension"
+import Bunny from "./bunny"
+import { canSpeak, speak } from "@/lib/speak"
+import { dayKey, daysBetween } from "@/lib/daily"
 import { buildQuiz, wordQuestion, type Question } from "@/lib/songs/quiz"
 
 const COINS_PER_ANSWER = 10
@@ -17,11 +20,13 @@ interface Props {
   /** A song's test, or a set of words to practice (which never counts as a song test). */
   song?: number
   practice?: { song: number; word: { es: string; en: string } }[]
+  /** Today's review: says when each word comes back, and waits for a tap. */
+  daily?: boolean
   onClose: (result: { finished: boolean; correct: number; asked: number }) => void
   onCoins?: (coins: number) => void
 }
 
-export default function RecallTest({ title, song, practice, onClose, onCoins }: Props) {
+export default function RecallTest({ title, song, practice, daily, onClose, onCoins }: Props) {
   const store = useComprehension()
   const [questions, setQuestions] = useState<Question[] | null>(null)
   const [index, setIndex] = useState(0)
@@ -64,7 +69,7 @@ export default function RecallTest({ title, song, practice, onClose, onCoins }: 
     setPicked(choice)
     setAnswers((a) => [...a, { q, correct }])
     recordAnswer(q.song, q.word, correct)
-    if (correct) setTimeout(next, 1100)
+    if (correct && !daily) setTimeout(next, 1100)
   }
 
   const next = () => {
@@ -100,6 +105,9 @@ export default function RecallTest({ title, song, practice, onClose, onCoins }: 
     onClose({ finished: done, correct: correctCount, asked: answers.length })
   }
 
+  const stat = q && store.songs[q.song]?.words[q.word.es]
+  const daysSince = stat && picked === null && stat.streak === 0 ? daysBetween(dayKey(new Date(stat.lastSeenAt)), dayKey()) : 0
+  const back = stat?.due ? daysBetween(dayKey(), stat.due) : 0
   const missed = answers.filter((a) => !a.correct)
 
   return (
@@ -124,6 +132,8 @@ export default function RecallTest({ title, song, practice, onClose, onCoins }: 
             <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
               <h2 ref={headingRef} tabIndex={-1} className="text-sm font-bold text-gray-600 outline-none">{ASK[q.kind]}</h2>
               <p lang={q.kind === "to-spanish" ? "en" : "es"} className={`font-black mt-2 leading-tight ${q.kind === "finish-line" || q.kind === "line-meaning" ? "text-2xl" : "text-4xl"}`}>{q.prompt}</p>
+              {daily && q.kind !== "to-spanish" && canSpeak() && <button onClick={() => speak(q.word.es)} aria-label={`Hear ${q.word.es}`} className="mt-2 grid h-12 w-12 place-items-center rounded-full bg-white text-2xl">🔊</button>}
+              {daily && daysSince > 0 && <p className="mt-2 font-semibold text-gray-700">You missed this one {daysSince === 1 ? "yesterday" : `${daysSince} days ago`}</p>}
               {q.hint && <p className="text-base text-gray-700 mt-2">{q.hint}</p>}
             </div>
 
@@ -150,6 +160,14 @@ export default function RecallTest({ title, song, practice, onClose, onCoins }: 
             <div className="min-h-[108px] pt-3 flex flex-col justify-end" aria-live="polite">
               {picked === null ? (
                 <button onClick={() => answer("")} className="w-full min-h-[48px] rounded-full font-bold text-gray-700">I&apos;m not sure</button>
+              ) : daily ? (
+                <>
+                  <div className={`mb-2 rounded-2xl px-4 py-3 text-left font-bold ${right ? "bg-green-100 text-green-900" : "bg-orange-100 text-orange-900"}`}>
+                    <p className="font-black">{right ? "¡Correcto!" : "Not yet."} {q.word.es} = {q.word.en}</p>
+                    {back > 0 && <p>You&apos;ll see it again {back === 1 ? "tomorrow" : `in ${back} days`}.</p>}
+                  </div>
+                  <button onClick={next} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>{index + 1 === questions!.length ? "Finish" : "Next word"}</button>
+                </>
               ) : right ? (
                 <p className="text-center font-black text-lg text-green-800 py-3">✓ Yes! {q.word.es} = {q.word.en}</p>
               ) : (
@@ -165,11 +183,10 @@ export default function RecallTest({ title, song, practice, onClose, onCoins }: 
         {done && (
           <div className="flex-1 flex flex-col">
             <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/me-bunny.svg" alt="" className="w-24 h-24 object-contain" />
+              <Bunny className="h-24 w-24" />
               <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-black mt-3 outline-none">{correctCount} of {answers.length}</h2>
               <p className="text-lg font-bold text-gray-700 mt-1">
-                {correctCount === answers.length ? "Perfect. You know these!" : correctCount / answers.length >= 0.6 ? "Nice! Almost there." : "These take time. Hear the song again?"}
+                {correctCount === answers.length ? "Perfect. You know these!" : correctCount / answers.length >= 0.6 ? "Nice! Almost there." : daily ? "These will come back tomorrow." : "These take time. Hear the song again?"}
               </p>
               {coins > 0 && <p className="font-black mt-2" style={{ color: "#8a4b00" }}>+{coins} coins</p>}
               {missed.length > 0 && (

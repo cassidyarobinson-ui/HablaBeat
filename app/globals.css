@@ -61,6 +61,19 @@ html, body {
 .stamp-ink   { animation: stampInk 1.2s linear both; }
 .stamp-shake { animation: stampShake 1.2s linear both; }
 
+@keyframes bunnyDance {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25%      { transform: translateY(-10px) rotate(-7deg); }
+  50%      { transform: translateY(0) rotate(0); }
+  75%      { transform: translateY(-10px) rotate(7deg); }
+}
+@keyframes streakPop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.bunny-dance { animation: bunnyDance 0.9s ease-in-out 4; }
+.streak-pop  { animation: streakPop 0.5s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .bunny-dance, .streak-pop, .stamp-drop { animation: none; }
+}
+
 /* Force portrait orientation — show overlay when landscape */
 @media (orientation: landscape) and (max-height: 500px) {
   body:not(.tv-play)::after {

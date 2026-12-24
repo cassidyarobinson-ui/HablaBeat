@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useRef } from "react"
+import Bunny from "./bunny"
 
 export type Stop = {
   id: string
@@ -43,6 +44,12 @@ type Props = {
   /** This section's flashcards. */
   cards: React.ReactNode
   onPad: () => void
+  streak: number
+  coins: number
+  onCoins: () => void
+  onPassport: () => void
+  /** Today's song and review. */
+  today: React.ReactNode
 }
 
 export default function ExploreView(p: Props) {
@@ -81,8 +88,14 @@ export default function ExploreView(p: Props) {
     <div data-testid="explore" className="min-h-[100dvh] pb-28 text-slate-900" style={{ background: "linear-gradient(180deg,#ffffff 0%,#eaf4fb 100%)" }}>
       {/* Keeps the page from scrolling under the clock and camera */}
       <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-white" style={{ height: "env(safe-area-inset-top)" }} />
+      <header className="mx-auto flex max-w-md items-center gap-1 px-4 pt-1.5 lg:max-w-5xl lg:pt-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/landing/logo.webp" alt="HablaBeat" className="h-8 w-auto" />
+        <button onClick={p.onCoins} data-testid="coins" aria-label={`${p.coins} coins. Open the bunny's closet`} className="ml-auto min-h-[44px] rounded-full px-2.5 text-lg font-black active:scale-95 transition-transform">💰 {p.coins.toLocaleString()}</button>
+        <button onClick={p.onPassport} data-testid="streak" aria-label={`${p.streak} day streak`} className="min-h-[44px] rounded-full pl-2 text-lg font-black active:scale-95 transition-transform">🔥 {p.streak}</button>
+      </header>
       {/* The route: one chip per country */}
-      <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-2 pb-3 lg:px-10 lg:pt-5 lg:pb-4" style={{ scrollbarWidth: "none" }}>
+      <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-2 pb-3 lg:px-10 lg:pt-3 lg:pb-4" style={{ scrollbarWidth: "none" }}>
         {stops.map((s, i) => {
           const done = s.done === s.songs.length
           return (
@@ -106,6 +119,7 @@ export default function ExploreView(p: Props) {
       </nav>
 
       <div className="mx-auto max-w-md px-4 lg:max-w-5xl">
+        {p.today}
         <article key={stop.id} onAnimationEnd={(e) => { if (e.target === e.currentTarget) p.onSlideEnd() }}
           className={`overflow-hidden rounded-3xl bg-white lg:grid lg:grid-cols-[4fr_5fr] ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
           style={{ boxShadow: "0 10px 30px rgba(15,23,42,.12)" }}>
@@ -122,8 +136,7 @@ export default function ExploreView(p: Props) {
             </div>
             {!p.bunnyHidden && (
               <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/me-bunny.svg" alt="" className="h-14 w-14 lg:h-24 lg:w-24" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
+                <Bunny className="h-14 w-14 lg:h-24 lg:w-24" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
               </button>
             )}
             {p.bunnyOverlay}
@@ -157,8 +170,7 @@ export default function ExploreView(p: Props) {
                             <p className="text-slate-700">{p.topics[s.number]}</p>
                           </div>
                         </div>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/images/me-bunny.svg" alt="" aria-hidden className="pointer-events-none absolute right-5 top-5 h-14 w-14 max-[350px]:hidden" />
+                        <Bunny className="absolute right-5 top-5 h-14 w-14 max-[350px]:hidden" />
                         <div className="relative mt-3 flex gap-2">
                           <button onClick={() => p.onPlay(s.number)} className="min-h-[54px] flex-1 rounded-2xl text-lg font-extrabold text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> ¡Vamos!</button>
                           <button onClick={() => p.onSing(s.number)} aria-label="Sing it" className="min-h-[54px] w-14 rounded-2xl bg-white text-2xl active:scale-95 transition-transform" style={{ border: "2px solid #0A75D3" }}>🎤</button>

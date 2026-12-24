@@ -1,5 +1,6 @@
 "use client"
 
+import { gradeStars, Stars } from "./song-results"
 import { useState } from "react"
 import { allSongNumbers, cancelDownload, downloadSong, isApp, isBundled, removeSong, songBytes, songMB, useSongFiles } from "@/lib/songs/downloads"
 
@@ -52,7 +53,7 @@ export default function AllSongsView({ groups, describe, grades, onPlay }: { gro
                     <span className="block font-black truncate">{s.title}</span>
                     <span className="block text-sm text-gray-700 truncate">{(app && status) || describe(s.number)}</span>
                   </span>
-                  {grades[s.number] && <span className="font-black" style={{ color: "#0A75D3" }} aria-label={`Best grade ${grades[s.number]}`}>{grades[s.number]}</span>}
+                  {grades[s.number] && <span style={{ color: "#A85B00" }}><Stars n={gradeStars(grades[s.number])} /></span>}
                 </button>
                 {app && !isBundled(s.number) && (
                   f.state === "ready"
