@@ -1,0 +1,186 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { recordAnswer, useComprehension, weakWords } from "@/lib/songs/comprehension"
+import { SONG_WORDS, type RecallWord } from "@/lib/songs/words"
+
+type Song = { number: number; title: string }
+type Group = { title: string; flag: string; songs: Song[] }
+type Card = { song: number; word: RecallWord }
+type Deck = { title: string; cards: Card[] }
+
+const MIX_SIZE = 20
+
+function shuffle<T>(list: T[]): T[] {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+const deckOf = (song: number): Card[] => (SONG_WORDS[song] ?? []).map((word) => ({ song, word }))
+
+/** A group's words from all its songs, each word once. */
+const groupDeck = (g: Group): Card[] => {
+  const seen = new Set<string>()
+  return g.songs.flatMap((s) => deckOf(s.number)).filter(({ word }) => {
+    const key = word.es.toLowerCase()
+    return !seen.has(key) && seen.add(key)
+  })
+}
+
+const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window
+/** Reads a word aloud with the phone's own Spanish voice. */
+function speak(text: string) {
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").startsWith("es"))
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = "es-MX"
+  const voice = voices.find((v) => /es.MX/.test(v.lang)) ?? voices.find((v) => /es.(US|419)/.test(v.lang)) ?? voices[0]
+  if (voice) u.voice = voice
+  u.rate = 0.85
+  speechSynthesis.cancel()
+  speechSynthesis.speak(u)
+}
+
+export default function VocabCardsView({ groups }: { groups: Group[] }) {
+  const store = useComprehension()
+  const [deck, setDeck] = useState<Deck | null>(null)
+  const weak = weakWords(store)
+  const line = "w-full min-h-[56px] px-4 py-2 flex items-center gap-3 text-left active:bg-gray-100"
+  const row = "w-full min-h-[64px] mb-2 px-4 py-3 rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform"
+
+  return (
+    <div className="px-4 pt-4 pb-16 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
+      {weak.length > 0 && (
+        <button className={row} style={{ background: "#fff7e0" }} onClick={() => setDeck({ title: "Words to practice", cards: weak })}>
+          <span className="flex-1"><span className="block font-black">Words to practice</span><span className="block text-sm text-gray-700">The ones you&apos;ve missed</span></span>
+          <span className="text-sm font-bold text-gray-700">{weak.length} {weak.length === 1 ? "card" : "cards"}</span>
+        </button>
+      )}
+      <button className={`${row} text-white`} style={{ background: "#0A75D3" }}
+        onClick={() => setDeck({ title: "Surprise mix", cards: shuffle(groups.flatMap(groupDeck)).slice(0, MIX_SIZE) })}>
+        <span className="flex-1"><span className="block font-black">Surprise mix</span><span className="block text-sm">Words from any song</span></span>
+        <span className="text-sm font-bold">{MIX_SIZE} cards</span>
+      </button>
+
+      {groups.map((g) => {
+        const all = groupDeck(g)
+        return (
+          <section key={g.title} className="mt-6" aria-label={g.title}>
+            <h2 className="font-black text-lg mb-2">{g.flag} {g.title}</h2>
+            <div className="rounded-2xl bg-white overflow-hidden" style={{ border: "1px solid #dfe7f3" }}>
+              {g.songs.length > 1 && (
+                <button className={line} style={{ background: "#e3eefc" }} onClick={() => setDeck({ title: g.title, cards: all })}>
+                  <span className="flex-1 font-black">All {g.title} words</span>
+                  <span className="text-sm font-bold text-gray-700">{all.length} cards</span>
+                </button>
+              )}
+              {g.songs.map((s) => (
+                <button key={s.number} className={`${line} border-t border-gray-100 first:border-0`} onClick={() => setDeck({ title: s.title, cards: deckOf(s.number) })}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/images/backgrounds/song-${s.number}.webp`} alt="" loading="lazy" className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
+                  <span className="flex-1 min-w-0 font-bold truncate">{s.title}</span>
+                  <span className="text-sm font-semibold text-gray-700">{deckOf(s.number).length} cards</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+
+      {deck && <CardSession deck={deck} onClose={() => setDeck(null)} />}
+    </div>
+  )
+}
+
+function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
+  const [cards, setCards] = useState(() => shuffle(deck.cards))
+  const [index, setIndex] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+  const [englishFirst, setEnglishFirst] = useState(false)
+  const [again, setAgain] = useState<Card[]>([])
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  const card = cards[index]
+  const done = index >= cards.length
+  const sound = canSpeak()
+
+  useEffect(() => { if (done) headingRef.current?.focus() }, [done])
+  useEffect(() => () => { if (canSpeak()) speechSynthesis.cancel() }, [])
+
+  const start = (list: Card[]) => {
+    setCards(shuffle(list))
+    setAgain([])
+    setIndex(0)
+    setFlipped(false)
+  }
+  const rate = (knew: boolean) => {
+    // "Still learning" adds the word to the practice list. "I know it" records
+    // nothing: only a Recall Test can show a word is learned.
+    if (!knew) {
+      recordAnswer(card.song, card.word, false)
+      setAgain((a) => [...a, card])
+    }
+    setFlipped(false)
+    setIndex((i) => i + 1)
+  }
+
+  const front = card && (englishFirst ? card.word.en : card.word.es)
+  const back = card && (englishFirst ? card.word.es : card.word.en)
+  const big = "min-h-[56px] rounded-full font-black active:scale-95 transition-transform"
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Vocab cards: ${deck.title}`} data-testid="card-session"
+      className="fixed inset-0 z-[320] safe-screen overflow-y-auto" style={{ background: "#eef4fd" }}>
+      <div className="max-w-md mx-auto min-h-full flex flex-col px-5 pb-5">
+        <div className="flex items-center gap-3 py-3">
+          <button onClick={onClose} aria-label="Close cards" className="w-11 h-11 -ml-2 flex items-center justify-center text-2xl text-gray-700">✕</button>
+          <p className="flex-1 font-black text-sm truncate">{deck.title}</p>
+          {!done && <span className="text-sm font-bold text-gray-600 tabular-nums">{index + 1} of {cards.length}</span>}
+        </div>
+
+        {card ? (
+          <>
+            <div className="flex-1 flex flex-col justify-center py-2">
+              <div className="relative">
+                <button onClick={() => setFlipped((f) => !f)} data-testid="card"
+                  className="w-full min-h-[300px] rounded-3xl px-6 py-14 flex flex-col items-center justify-center text-center active:scale-[0.98] transition-transform"
+                  style={{ background: flipped ? "#0A75D3" : "#fff", color: flipped ? "#fff" : "#0f172a", border: "2px solid", borderColor: flipped ? "#0A75D3" : "#cfdcf0" }}>
+                  <span lang={englishFirst ? "en" : "es"} className={flipped ? "text-xl font-bold" : `font-black leading-tight ${front.length > 14 ? "text-3xl" : "text-4xl"}`}>{front}</span>
+                  <span aria-live="polite">
+                    {flipped && <span lang={englishFirst ? "es" : "en"} className={`block mt-2 font-black leading-tight ${back.length > 14 ? "text-3xl" : "text-4xl"}`}>{back}</span>}
+                  </span>
+                  {!flipped && <span className="mt-6 text-base font-semibold text-gray-600">Tap to flip</span>}
+                </button>
+                {sound && (!englishFirst || flipped) && (
+                  <button onClick={() => speak(card.word.es)} aria-label={`Hear ${card.word.es}`}
+                    className="absolute top-3 right-3 w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#eef4fd" }}>🔊</button>
+                )}
+              </div>
+              <button onClick={() => { setEnglishFirst((e) => !e); setFlipped(false) }} className="self-center min-h-[44px] mt-3 px-4 font-bold text-gray-700">
+                Show {englishFirst ? "Spanish" : "English"} first
+              </button>
+            </div>
+            <div className={`flex gap-2 ${flipped ? "" : "invisible"}`}>
+              <button onClick={() => rate(false)} className={`${big} flex-1 text-gray-900`} style={{ background: "#fff", border: "2px solid #cfdcf0" }}>Still learning</button>
+              <button onClick={() => rate(true)} className={`${big} flex-1 text-white`} style={{ background: "#15803d" }}>I know it</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex-1 flex flex-col items-center justify-center text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/me-bunny.svg" alt="" className="w-24 h-24 object-contain" />
+              <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-black mt-3 outline-none text-gray-900">You knew {cards.length - again.length} of {cards.length}</h2>
+              <p className="text-gray-700 mt-1">{again.length ? "The rest are saved in My words." : "¡Excelente!"}</p>
+            </div>
+            {again.length > 0 && <button onClick={() => start(again)} className={`${big} w-full text-white mb-1`} style={{ background: "#0A75D3" }}>Go again with {again.length === 1 ? "that word" : `those ${again.length}`}</button>}
+            <button onClick={onClose} className={`${big} w-full ${again.length ? "text-gray-700" : "text-white"}`} style={again.length ? undefined : { background: "#0A75D3" }}>Done</button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

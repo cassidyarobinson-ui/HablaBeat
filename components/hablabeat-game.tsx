@@ -17,6 +17,7 @@ const VisualizerView = dynamic(() => import("@/components/visualizer-view"), { s
 const SingModeView = dynamic(() => import("@/components/sing-mode-view"), { ssr: false })
 const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: false })
 const MyWordsView = dynamic(() => import("@/components/my-words-view"), { ssr: false })
+const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { ssr: false })
 const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
@@ -1660,7 +1661,7 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
-  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites" | "words" | "all">("dashboard")
+  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites" | "words" | "all" | "cards">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
   const [showBestScores, setShowBestScores] = useState(false)
@@ -3508,7 +3509,7 @@ export default function HablaBeat() {
   }
 
   // ── FULLSCREEN TABS — Passport / Progress / Favorites ──────────────────────
-  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all")) {
+  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards")) {
     const TabHeader = ({ title }: { title: string }) => (
       <div className="flex items-center px-4 pt-4 pb-3 gap-3 sticky top-0 z-10" style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
         <button
@@ -3728,6 +3729,22 @@ export default function HablaBeat() {
         <div className="min-h-screen" style={{ background: "#eef4fd" }}>
           <TabHeader title="My words" />
           <MyWordsView songs={allSongs} onCoins={(n) => setTotalVocabBank((prev) => prev + n)} onPickSong={() => setHomeView("all")} />
+        </div>
+      )
+    }
+
+    // Vocab cards — flip cards for every song's words
+    if (homeView === "cards") {
+      return (
+        <div className="min-h-screen" style={{ background: "#eef4fd" }}>
+          <TabHeader title="Vocab cards" />
+          <VocabCardsView
+            groups={curriculumData.flatMap((c) => c.sections.map((sec: any) => ({
+              title: sec.title,
+              flag: SONG_COUNTRY_MAP[sec.songs[0]?.number]?.flag ?? "",
+              songs: sec.songs,
+            })))}
+          />
         </div>
       )
     }
@@ -4316,6 +4333,11 @@ export default function HablaBeat() {
                 <span className="text-lg" aria-hidden>🎵</span>
                 <span className="flex-1 font-black text-gray-900">All songs</span>
                 <span className="text-sm font-semibold text-gray-700">{isApp() ? `${allSongs.filter((x) => songFile(x.number).state === "ready").length} of ${allSongs.length} on this phone` : `${allSongs.length} songs`}</span>
+              </button>
+              <button onClick={() => setHomeView("cards")} className="w-full mt-2 px-4 min-h-[56px] rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform" style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}>
+                <span className="text-lg" aria-hidden>🃏</span>
+                <span className="flex-1 font-black text-gray-900">Vocab cards</span>
+                <span className="text-sm font-semibold text-gray-700">Flip and practice</span>
               </button>
               <div className="grid grid-cols-4 gap-2 mt-2">
                 {tile("passport", "📘", "Passport", () => setHomeView("passport"))}
