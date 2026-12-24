@@ -16,8 +16,26 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/ios-release' }}
 
 jobs:
+  # Takes seconds and needs no Mac, so a wrong key shows up before the long wait.
+  key:
+    name: Check the Apple key
+    if: github.ref == 'refs/heads/ios-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/apple-key.mjs
+        env:
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+
   build:
     name: Build
+    needs: key
+    if: ${{ !cancelled() && needs.key.result != 'failure' }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -73,7 +91,7 @@ jobs:
           name: iphone-screenshot
           path: ${{ runner.temp }}/iphone.png
 
-      # The key is only available to this last step.
+      # In this job, the key is only available to this last step.
       - name: Send to App Store Connect
         if: github.ref == 'refs/heads/ios-release'
         env:
@@ -82,12 +100,10 @@ jobs:
           API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
           set -o pipefail
-          for N in KEY_ID ISSUER_ID API_KEY; do
-            [ -n "${!N}" ] || { echo "::error::The repository secret APPLE_$N is missing"; exit 1; }
-          done
           KEY="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$KEY"' EXIT
-          (umask 077; printf '%s\n' "$API_KEY" > "$KEY")
+          node scripts/apple-key.mjs write "$KEY"
+          KEY_ID=$(tr -d '[:space:]' <<< "$KEY_ID"); ISSUER_ID=$(tr -d '[:space:]' <<< "$ISSUER_ID")
           cat > "$RUNNER_TEMP/export.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
