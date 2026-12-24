@@ -52,7 +52,7 @@ export default function VocabCardsView({ groups }: { groups: Group[] }) {
   const row = "w-full min-h-[64px] mb-2 px-4 py-3 rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform"
 
   return (
-    <div className="px-4 pt-4 pb-16 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
+    <div className="px-4 pt-4 pb-28 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
       {weak.length > 0 && (
         <button className={row} style={{ background: "#fff7e0" }} onClick={() => setDeck({ title: "Words to practice", cards: weak })}>
           <span className="flex-1"><span className="block font-black">Words to practice</span><span className="block text-sm text-gray-700">The ones you&apos;ve missed</span></span>
@@ -132,7 +132,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   const big = "min-h-[56px] rounded-full font-black active:scale-95 transition-transform"
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Vocab cards: ${deck.title}`} data-testid="card-session"
+    <div role="dialog" aria-modal="true" aria-label={`Flashcards: ${deck.title}`} data-testid="card-session"
       className="fixed inset-0 z-[320] safe-screen overflow-y-auto" style={{ background: "#eef4fd" }}>
       <div className="max-w-md mx-auto min-h-full flex flex-col px-5 pb-5">
         <div className="flex items-center gap-3 py-3">

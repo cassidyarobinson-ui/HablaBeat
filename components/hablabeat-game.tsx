@@ -1,6 +1,7 @@
 "use client"
 
 import { isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
+import BottomNav, { type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
 import { useComprehension } from "@/lib/songs/comprehension"
 import React, { useState, useRef, useEffect, useCallback } from "react"
@@ -20,6 +21,7 @@ const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: 
 const MyWordsView = dynamic(() => import("@/components/my-words-view"), { ssr: false })
 const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { ssr: false })
 const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr: false })
+import ExploreView from "@/components/explore-view"
 const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
@@ -1735,7 +1737,6 @@ export default function HablaBeat() {
   const worldSwipeRef = useRef<{ x: number; y: number } | null>(null)
   // Tracks the start of a horizontal swipe on the dashboard hero card so the
   // user can flick left/right to step through countries.
-  const heroSwipeRef = useRef<{ x: number; y: number } | null>(null)
   // Direction of the most recent hero swipe — drives the slide animation on
   // the freshly-mounted hero contents. null when no swipe is in flight.
   const [heroSwipeDir, setHeroSwipeDir] = useState<"left" | "right" | null>(null)
@@ -3515,18 +3516,21 @@ export default function HablaBeat() {
 
   // ── FULLSCREEN TABS — Passport / Progress / Favorites ──────────────────────
   if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad")) {
-    const TabHeader = ({ title }: { title: string }) => (
+    const TabHeader = ({ title, tab }: { title: string; tab?: NavTab }) => (
+      <>
+      {tab && <BottomNav tab={tab} onChange={setHomeView} />}
       <div className="flex items-center px-4 pt-4 pb-3 gap-3 sticky top-0 z-10" style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-        <button
+        {!tab && <button
           onClick={() => setHomeView("dashboard")}
           aria-label="Back to dashboard"
           className="text-gray-900 active:scale-90 transition-all p-1 -ml-1">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M15 18l-6-6 6-6" />
           </svg>
-        </button>
+        </button>}
         <h1 className="font-black text-base text-gray-900 truncate">{title}</h1>
       </div>
+      </>
     )
 
     // Passport — country-by-country stamps. A country is "stamped" when every
@@ -3558,7 +3562,7 @@ export default function HablaBeat() {
       const stampedCount = countries.filter(c => c.stamped).length
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
-          <TabHeader title="Passport" />
+          <TabHeader title="Passport" tab="passport" />
           <div className="px-4 pt-4 pb-24 max-w-md mx-auto">
             <div className="rounded-2xl px-4 py-3 mb-4" style={{ background: "linear-gradient(135deg, rgba(30,58,138,0.10), rgba(30,58,138,0.03))", border: `1.5px solid ${INK}40` }}>
               <div className="text-[11px] font-black uppercase tracking-wider" style={{ color: INK + "cc" }}>Stamps earned</div>
@@ -3617,7 +3621,7 @@ export default function HablaBeat() {
     if (homeView === "progress") {
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
-          <TabHeader title="Progress" />
+          <TabHeader title="Progress" tab="progress" />
           <div className="px-4 pt-4 pb-24 max-w-md mx-auto">
             {(() => {
               const days = progressRange === "week" ? 7 : 30
@@ -3752,7 +3756,7 @@ export default function HablaBeat() {
     if (homeView === "cards") {
       return (
         <div className="min-h-screen" style={{ background: "#eef4fd" }}>
-          <TabHeader title="Vocab cards" />
+          <TabHeader title="Flashcards" tab="cards" />
           <VocabCardsView
             groups={curriculumData.flatMap((c) => c.sections.map((sec: any) => ({
               title: sec.title,
@@ -3858,282 +3862,21 @@ export default function HablaBeat() {
     }
     if (!missionSec) { missionSec = allSecs[0]; missionCat = curriculumData[0] }
     const missionCountry = (missionSec as any)?.country ?? ""
-    const missionSongs = missionSec?.songs ?? []
-    const { done: missionDone, total: missionTotal } = sectionProgress(missionSec ?? { songs: [] })
-    // Next song to start in mission section. If the user has tapped a wizard
-    // node, override to that song so the hero (image/title/Vamos/highlight)
-    // refocuses on what they tapped.
-    const defaultNextSong = missionSongs.find((s: any) => (popHighScores[s.number] ?? 0) === 0) ?? missionSongs[0]
-    const focusedSong = focusedSongNumber != null ? missionSongs.find((s: any) => s.number === focusedSongNumber) : null
-    const missionNextSong = focusedSong ?? defaultNextSong
-    const allCleared = missionDone === missionTotal && missionTotal > 0
+    const stops = allSecs.map((sec: any) => {
+      const country = sec.country || sec.title
+      return {
+        id: sec.id as string,
+        country,
+        flag: SONG_COUNTRY_MAP[sec.songs[0]?.number]?.flag ?? "🌎",
+        place: getCountryTheme(country).worldName,
+        songs: sec.songs,
+        done: sectionProgress(sec).done,
+      }
+    })
+    const songOf = (n: number) => missionSec.songs.find((x: any) => x.number === n)
 
-    return (
-      <div className="flex flex-col min-h-[100dvh]" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)", color: "#0f172a" }}>
-        {/* Top bar — back arrow (when previewing a country) + logo + country/streak on the right */}
-        <div className="flex items-center px-4 pt-4 pb-3 gap-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-          {dashboardSectionOverride ? (
-            <button
-              onClick={() => { setDashboardSectionOverride(null); setFocusedSongNumber(null) }}
-              aria-label="Back to dashboard"
-              className="text-gray-900 active:scale-90 transition-all p-1 -ml-1">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M15 18l-6-6 6-6" />
-              </svg>
-            </button>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src="/images/hablabeats-logo.png" alt="HablaBeat" className="h-7 object-contain flex-shrink-0" />
-          )}
-          <div className="flex-1" />
-          {(() => {
-            const num = missionNextSong?.number ?? missionSongs[0]?.number
-            const flag = num != null ? SONG_COUNTRY_MAP[num]?.flag : ""
-            const country = missionCountry || ""
-            const sectionTitle = missionSec?.title || ""
-            return (
-              <div className="flex items-center gap-1.5 text-base font-black text-gray-900">
-                {country && <span className="text-sm font-black text-gray-900">{country}</span>}
-                {flag && <span className="text-lg leading-none">{flag}</span>}
-                {sectionTitle && <span className="text-sm font-black text-gray-900">{sectionTitle}</span>}
-              </div>
-            )
-          })()}
-        </div>
-
-        <div className="max-w-md mx-auto w-full flex-1 flex flex-col pb-8">
-
-          {/* ── HERO: country image. The bottom tour stays visible underneath
-               so the user can see where they are while swiping. Swipe
-               left/right to step through countries — updates
-               dashboardSectionOverride and triggers a slide animation. */}
-          <div
-            key={missionSec?.id ?? "no-section"}
-            className={`relative overflow-hidden flex-shrink-0 w-full ${heroSwipeDir === "left" ? "hero-slide-from-right" : heroSwipeDir === "right" ? "hero-slide-from-left" : ""}`}
-            onAnimationEnd={() => setHeroSwipeDir(null)}
-            style={{
-              boxShadow: "0 12px 32px rgba(15,23,42,0.12)",
-              // Locked height so the card does not grow/shrink when sections
-              // with different song counts mount during a swipe — keeps the
-              // width and frame stable while the slide animation plays.
-              minHeight: "50dvh",
-              height: "auto",
-              touchAction: "pan-y",
-            }}
-            onTouchStart={(e) => {
-              const t = e.touches[0]
-              heroSwipeRef.current = { x: t.clientX, y: t.clientY }
-            }}
-            onTouchEnd={(e) => {
-              const start = heroSwipeRef.current
-              heroSwipeRef.current = null
-              if (!start) return
-              const t = e.changedTouches[0]
-              const dx = t.clientX - start.x
-              const dy = t.clientY - start.y
-              // Require a mostly-horizontal flick of at least ~60px so vertical
-              // page scrolls don't accidentally change the focused country.
-              if (Math.abs(dx) < 60 || Math.abs(dx) <= Math.abs(dy)) return
-              const idx = allSecs.findIndex((s: any) => s.id === missionSec?.id)
-              if (idx < 0) return
-              const next = dx < 0 ? idx + 1 : idx - 1
-              if (next < 0 || next >= allSecs.length) return
-              setHeroSwipeDir(dx < 0 ? "left" : "right")
-              setDashboardSectionOverride(allSecs[next].id)
-              setFocusedSongNumber(null)
-            }}
-          >
-            {/* Background image of the mission's next/first song */}
-            {(missionNextSong?.number ?? missionSongs[0]?.number) != null && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={`/images/backgrounds/song-${missionNextSong?.number ?? missionSongs[0]?.number}.webp`}
-                alt={missionSec?.title ?? ""}
-                className="absolute inset-0 w-full h-full object-cover"
-                draggable={false}
-              />
-            )}
-            {/* Bottom-up scrim — fades the country image into pure white at
-                the very bottom so the hero blends seamlessly into the white
-                page background underneath without a visible seam. */}
-            <div className="absolute inset-0 pointer-events-none" style={{
-              background: "linear-gradient(180deg, rgba(255,255,255,0.0) 0%, rgba(255,255,255,0.18) 40%, rgba(255,255,255,0.85) 85%, rgba(255,255,255,1) 100%)",
-            }} />
-            {/* V2 — title + english + wizard at top; middle reserved for animation; Vamos at bottom. */}
-            <div className="relative flex flex-col h-full" style={{ minHeight: dashboardSectionOverride ? "100%" : "50dvh" }}>
-              {/* Top section: title + English description only */}
-              <div className="px-4 pt-5">
-                {(() => {
-                  const country = missionCountry || missionSec?.title || ""
-                  const englishDesc = missionNextSong?.number != null ? (SONG_DESCRIPTIONS[missionNextSong.number] ?? "") : ""
-                  // Strong layered white halo so dark titles read on any background
-                  const titleGlow = "0 0 12px rgba(255,255,255,0.85), 0 0 6px rgba(255,255,255,0.95), 0 1px 2px rgba(255,255,255,0.95)"
-                  const focusedNum = missionNextSong?.number
-                  const isFav = focusedNum != null && favoriteSongs.has(focusedNum)
-                  return (
-                    <div>
-                      <h1 className="text-2xl font-black leading-tight text-gray-900 flex items-center gap-2" style={{ textShadow: titleGlow }}>
-                        <span>{allCleared ? `${country} cleared 🎉` : (missionNextSong?.title ?? missionSec?.title ?? "")}</span>
-                        {focusedNum != null && !allCleared && (
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); toggleFavorite(focusedNum) }}
-                            aria-label={isFav ? "Unfavorite this song" : "Favorite this song"}
-                            className="select-none active:scale-90 transition-transform leading-none"
-                            style={{
-                              fontSize: 22,
-                              filter: isFav
-                                ? "drop-shadow(0 0 6px rgba(250,204,21,0.95))"
-                                : "drop-shadow(0 1px 2px rgba(0,0,0,0.25))",
-                            }}
-                          >
-                            {isFav ? "⭐" : "☆"}
-                          </button>
-                        )}
-                      </h1>
-                      {englishDesc && (
-                        <p className="text-sm font-bold text-gray-800 mt-0.5" style={{ textShadow: titleGlow }}>
-                          {englishDesc}
-                        </p>
-                      )}
-                    </div>
-                  )
-                })()}
-              </div>
-
-              {/* Empty middle — image visible, reserved for future animations */}
-              <div className="flex-1" />
-
-              {/* Bottom — wizard + Vamos + milestone, with white scrim for legibility */}
-              <div className="relative px-4 pt-4 pb-4" style={{
-                background: "linear-gradient(180deg, rgba(255,255,255,0.0) 0%, rgba(255,255,255,0.55) 30%, rgba(255,255,255,1) 100%)",
-              }}>
-                {/* Wizard — vertical stepper. Solid connector runs through the
-                    column of node centers; song titles sit to the right of each node. */}
-                {(() => {
-                  const songs = missionSongs as any[]
-                  const country = missionCountry || missionSec?.title || ""
-                  const allDone = songs.length > 0 && songs.every(s => (popHighScores[s.number] ?? 0) > 0)
-                  return (
-                    <div className="relative pl-2 pr-2 mb-3">
-                      {/* Vertical connector line — touches but does not enter the node circles */}
-                      <div className="absolute w-0.5 pointer-events-none" style={{
-                        left: 25, top: 36, bottom: 36,
-                        background: "rgba(15,23,42,0.55)",
-                      }} aria-hidden />
-                      <div className="relative flex flex-col gap-2">
-                        {songs.map((s, i) => {
-                          const done = (popHighScores[s.number] ?? 0) > 0
-                          const isFocused = s.number === missionNextSong?.number
-                          return (
-                            <button
-                              key={s.number}
-                              onClick={() => setFocusedSongNumber(s.number)}
-                              className="flex items-center gap-3 active:scale-[0.98] transition-all">
-                              <span
-                                className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-black flex-shrink-0"
-                                style={{
-                                  background: done ? "#22c55e" : isFocused ? "rgba(245,158,11,0.98)" : "#ffffff",
-                                  color: done || isFocused ? "#fff" : "#1e293b",
-                                  boxShadow: isFocused ? "0 0 0 3px rgba(245,158,11,0.32)" : "0 2px 8px rgba(15,23,42,0.18)",
-                                  border: !done && !isFocused ? "1.5px solid rgba(15,23,42,0.55)" : undefined,
-                                }}>
-                                {done ? "✓" : i + 1}
-                              </span>
-                              <span className="text-sm font-black text-left" style={{
-                                color: done ? "#15803d" : isFocused ? "#b45309" : "#1e293b",
-                                textShadow: "0 1px 2px rgba(255,255,255,0.7)",
-                              }}>
-                                {s.title}
-                              </span>
-                              {/* Inline bunny — appears next to the currently focused song.
-                                  Tap to expand: Mexico plays the video, others just show
-                                  the bunny larger. */}
-                              {isFocused && (!bunnyExpanded || bunnyAnim === "close") && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src="/images/me-bunny.svg"
-                                  alt="Bunny — tap for surprise"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    const r = e.currentTarget.getBoundingClientRect()
-                                    setBunnyOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
-                                    setBunnyAnim("enter")
-                                    setVideoFailed(false)
-                                    setBunnyExpanded(true)
-                                  }}
-                                  className="w-11 h-11 object-contain ml-1 cursor-pointer flex-shrink-0"
-                                  style={{ filter: "drop-shadow(0 0 6px rgba(255,255,255,0.95)) drop-shadow(0 0 14px rgba(255,255,255,0.85))" }}
-                                />
-                              )}
-                            </button>
-                          )
-                        })}
-                        <button
-                          onClick={() => {
-                            // Every country has a runner world now (default theme
-                            // is used as a fallback). Open it directly.
-                            if (country) setLunaWorldCountry(country)
-                          }}
-                          className="flex items-center gap-3 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none">
-                          <span
-                            className="w-9 h-9 rounded-full flex items-center justify-center text-base font-black flex-shrink-0"
-                            style={{
-                              background: "linear-gradient(135deg,#4a7cdb,#2563eb)",
-                              color: "#fff",
-                              boxShadow: "0 4px 14px rgba(74,124,219,0.5)",
-                            }}>
-                            🌍
-                          </span>
-                          <span className="text-sm font-black text-left" style={{
-                            color: allDone ? "#1d4ed8" : "#1e293b",
-                            textShadow: "0 1px 2px rgba(255,255,255,0.7)",
-                          }}>{country ? getCountryTheme(country).worldName : "World"}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })()}
-
-                <div className="flex gap-3 w-full">
-                  {/* Sing — secondary, microphone-only, compact, on the left — launches karaoke */}
-                  <button
-                    onClick={() => {
-                      const target = missionNextSong ?? missionSongs[0]
-                      if (!target) return
-                      handlePlaySong(target.id, missionCat.id, missionSec.id)
-                    }}
-                    disabled={!missionNextSong && !missionSongs[0]}
-                    aria-label="Sing"
-                    className="shrink-0 w-16 py-4 rounded-full font-black text-2xl disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center"
-                    style={{ background: "#ffffff", color: "#0A75D3", border: "2px solid #0E83E2", boxShadow: "0 8px 22px rgba(10,117,211,0.22)" }}>
-                    🎤
-                  </button>
-                  {/* Play — primary (blue w/ white), takes most of the space */}
-                  <button
-                    onClick={() => {
-                      // Even after a country is cleared, fall back to the first
-                      // song of the section so the user can replay rather than
-                      // being told to pick a new country.
-                      const target = missionNextSong ?? missionSongs[0]
-                      if (!target) return
-                      handlePlayDDR(target.id, missionCat.id, missionSec.id)
-                    }}
-                    disabled={!missionNextSong && !missionSongs[0]}
-                    className="flex-1 py-4 rounded-full font-black text-lg text-white disabled:opacity-50 active:scale-95 transition-all"
-                    style={{ background: "linear-gradient(180deg,#0E83E2,#0A75D3)", boxShadow: "0 8px 22px rgba(10,117,211,0.5)" }}>
-                    ¡Vamos!
-                  </button>
-                </div>
-                {(() => {
-                  const n = (missionNextSong ?? missionSongs[0])?.number
-                  if (n == null || songFile(n).state === "ready") return null
-                  return <p className="text-center text-sm font-semibold text-gray-700 mt-2">Downloads once, {songMB(n)} MB. Then it plays offline.</p>
-                })()}
-              </div>
-
-              {/* Expanded bunny — Mexico shows a video that auto-collapses
-                  on end; everything else shows the static bunny. */}
+    const bunnyOverlay = (
+      <>
               {bunnyExpanded && (() => {
                 const country = missionCountry || missionSec?.title || ""
                 const COUNTRY_VIDEOS: Record<string, string> = {
@@ -4224,155 +3967,39 @@ export default function HablaBeat() {
                   />
                 )
               })()}
-            </div>
-          </div>
+      </>
+    )
 
-          {/* Tile row + Americas tour stays visible even when previewing a
-              country (override mode) so the user can keep navigating after
-              swiping into a card. */}
-          <div className="px-4 pt-6 flex-1 flex flex-col">
-
-          <React.Fragment>
-
-          {/* ── WORLD TOUR — pinned toward bottom of dashboard ─────────────── */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between mb-2 px-1">
-              <h2 className="font-black text-base text-gray-900">Your Americas Tour</h2>
-              <button onClick={() => setHomeView("map")} className="min-h-[44px] pl-4 text-sm font-bold text-gray-700 active:scale-95 transition-all">
-                Map →
-              </button>
-            </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4" style={{ scrollbarWidth: "none" }}>
-              {allSecs.map((sec: any) => {
-                const { done, total } = sectionProgress(sec)
-                const pct = total > 0 ? Math.round((done / total) * 100) : 0
-                const cleared = done === total && total > 0
-                const isCurrent = sec.id === missionSec?.id
-                const country = (sec as any).country ?? ""
-                return (
-                  <button
-                    key={sec.id}
-                    onClick={() => {
-                      setDashboardSectionOverride(sec.id)
-                      setFocusedSongNumber(null)
-                    }}
-                    className="flex-shrink-0 w-44 h-44 rounded-2xl overflow-hidden text-left active:scale-95 transition-all relative"
-                    style={{ border: isCurrent ? "1.5px solid rgba(251,191,36,0.7)" : "1px solid rgba(0,0,0,0.06)", boxShadow: "0 2px 8px rgba(15,23,42,0.06)" }}>
-                    {/* Image fills the card */}
-                    {sec.songs[0]?.number != null && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={`/images/backgrounds/song-${sec.songs[0].number}.webp`}
-                        alt={sec.title}
-                        className="absolute inset-0 w-full h-full object-cover"
-                        draggable={false}
-                      />
-                    )}
-                    {/* Translucent title block — full-bleed at the top, mirrors the hero card */}
-                    <div className="absolute top-0 left-0 right-0 px-3 py-2" style={{
-                      background: "rgba(255,255,255,0.62)",
-                      backdropFilter: "blur(20px)",
-                      WebkitBackdropFilter: "blur(20px)",
-                      borderBottom: "1px solid rgba(255,255,255,0.5)",
-                    }}>
-                      <div className="font-black text-sm truncate text-gray-900">
-                        {isCurrent ? "You're Here!" : (country || sec.title)}
-                      </div>
-                      <div className="text-[11px] text-gray-700 font-semibold truncate">{sec.title}{sec.title ? " · " : ""}{done}/{total} songs</div>
-                    </div>
-                    {cleared && <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 rounded-full text-[11px] font-black" style={{ background: "rgba(34,197,94,0.95)", color: "#052e16", boxShadow: "0 4px 12px rgba(0,0,0,0.25)" }}>Cleared</span>}
-                    {isCurrent && !cleared && (
-                      <span
-                        aria-label="You're here"
-                        className="absolute pointer-events-none"
-                        style={{
-                          top: "50%",
-                          left: "50%",
-                          transform: "translate(-50%, -42%)",
-                          filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.35))",
-                        }}
-                      >
-                        <svg width="48" height="62" viewBox="0 0 100 130" aria-hidden>
-                          <path
-                            d="M50 0 C22 0 0 22 0 50 C0 88 50 130 50 130 C50 130 100 88 100 50 C100 22 78 0 50 0 Z"
-                            fill="#FBBF24"
-                          />
-                          <text x="50" y="46" textAnchor="middle" fontSize="16" fontWeight="900" fill="#1e293b" style={{ letterSpacing: 0.2 }}>You&rsquo;re</text>
-                          <text x="50" y="66" textAnchor="middle" fontSize="16" fontWeight="900" fill="#1e293b" style={{ letterSpacing: 0.2 }}>Here!</text>
-                        </svg>
-                      </span>
-                    )}
-                    {/* World placeholder — end-of-country mini-game, unlocks when all songs cleared */}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (country) setLunaWorldCountry(country)
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (country) setLunaWorldCountry(country) }
-                      }}
-                      className={`absolute bottom-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-black flex items-center gap-1 active:scale-95 transition-all cursor-pointer`}
-                      style={{ background: "rgba(74,124,219,0.95)", color: "#fff" }}>
-                      <span>🌍</span>
-                      <span>{country ? getCountryTheme(country).worldName : "World"}</span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Secondary actions — single row, smaller, below the Americas tour */}
-          {(() => {
-            const tile = (
-              key: string,
-              emoji: string,
-              line: React.ReactNode,
-              onClick?: () => void,
-            ) => (
-              <button
-                key={key}
-                onClick={onClick}
-                disabled={!onClick}
-                className="flex flex-col items-center justify-center gap-0.5 px-2 py-2.5 rounded-xl active:scale-95 transition-all disabled:cursor-default disabled:active:scale-100"
-                style={{ background: "rgba(255,255,255,0.95)", border: "1px solid rgba(0,0,0,0.06)" }}>
-                <div className="text-lg leading-none">{emoji}</div>
-                <div className="font-black text-xs text-gray-900 truncate max-w-full">{line}</div>
-              </button>
-            )
-            return (
-              <>
-              <button onClick={() => setHomeView("all")} className="w-full mt-6 px-4 min-h-[56px] rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform" style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}>
-                <span className="text-lg" aria-hidden>🎵</span>
-                <span className="flex-1 font-black text-gray-900">All songs</span>
-                <span className="text-sm font-semibold text-gray-700">{isApp() ? `${allSongs.filter((x) => songFile(x.number).state === "ready").length} of ${allSongs.length} on this phone` : `${allSongs.length} songs`}</span>
-              </button>
-              <button onClick={() => setHomeView("cards")} className="w-full mt-2 px-4 min-h-[56px] rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform" style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}>
-                <span className="text-lg" aria-hidden>🃏</span>
-                <span className="flex-1 font-black text-gray-900">Vocab cards</span>
-                <span className="text-sm font-semibold text-gray-700">Flip and practice</span>
-              </button>
-              <button onClick={() => setHomeView("pad")} className="w-full mt-2 px-4 min-h-[56px] rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform" style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}>
-                <span className="text-lg" aria-hidden>🕺</span>
-                <span className="flex-1 font-black text-gray-900">Dance pad</span>
-                <span className="text-sm font-semibold text-gray-700">Play with your feet</span>
-              </button>
-              <div className="grid grid-cols-4 gap-2 mt-2">
-                {tile("passport", "📘", "Passport", () => setHomeView("passport"))}
-                {tile("progress", "📈", "Progress", () => setHomeView("progress"))}
-                {tile("favs", "⭐", "Favorites", () => setHomeView("favorites"))}
-                {tile("words", "🧠", comprehension.later.length > 0 ? `My words (${comprehension.later.length})` : "My words", () => setHomeView("words"))}
-              </div>
-              </>
-            )
-          })()}
-
-          </React.Fragment>
-
-          </div>
-        </div>
+    return (
+      <div className="relative">
+        <ExploreView
+          stops={stops}
+          index={allSecs.indexOf(missionSec)}
+          picked={focusedSongNumber}
+          topics={SONG_DESCRIPTIONS}
+          playedSongs={new Set(allSongs.filter((x) => (popHighScores[x.number] ?? 0) > 0).map((x) => x.number))}
+          favorites={favoriteSongs}
+          downloadNote={(n) => songFile(n).state === "ready" ? null : `Downloads once, ${songMB(n)} MB. Then it plays offline.`}
+          slide={heroSwipeDir}
+          bunnyHidden={bunnyExpanded && bunnyAnim !== "close"}
+          bunnyOverlay={bunnyOverlay}
+          onSlideEnd={() => setHeroSwipeDir(null)}
+          onStop={(i, slide) => { setHeroSwipeDir(slide); setDashboardSectionOverride(allSecs[i].id); setFocusedSongNumber(null) }}
+          onPick={setFocusedSongNumber}
+          onPlay={(n) => { setFocusedSongNumber(null); handlePlayDDR(songOf(n).id, missionCat.id, missionSec.id) }}
+          onSing={(n) => handlePlaySong(songOf(n).id, missionCat.id, missionSec.id)}
+          onExplorer={() => setLunaWorldCountry(missionCountry)}
+          onFavorite={toggleFavorite}
+          onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
+          onMap={() => setHomeView("map")}
+          more={[
+            { icon: "🎵", label: "All songs", onClick: () => setHomeView("all") },
+            { icon: "🧠", label: comprehension.later.length > 0 ? `My words (${comprehension.later.length})` : "My words", onClick: () => setHomeView("words") },
+            { icon: "⭐", label: "Favorites", onClick: () => setHomeView("favorites") },
+            { icon: "🕺", label: "Dance pad", onClick: () => setHomeView("pad") },
+          ]}
+        />
+        <BottomNav tab="dashboard" onChange={setHomeView} />
 
         {/* ── Passport stamp animation — plays for a couple of seconds when
             the user clears the final song of a country. */}

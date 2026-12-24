@@ -65,7 +65,7 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 - [ ] On results: Skip, Later and Try it all work, and Next song never waits for the test.
 - [ ] Close a test halfway: it appears under "Ready when you are".
 - [ ] Force-quit and reopen: My words still shows the results.
-- [ ] Vocab cards: 🔊 says the word in Spanish, and "Still learning" words show up in My words.
+- [ ] Flashcards: 🔊 says the word in Spanish, and "Still learning" words show up in My words.
 
 **Dance pad on iPhone (find out whether it works before promising it)**
 - [ ] Connect the pad (USB adapter or Bluetooth), start a song and step. If nothing happens, iOS doesn't recognize that pad.
