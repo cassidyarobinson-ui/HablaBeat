@@ -52,7 +52,7 @@ type Nudges = Record<string, [number, number]>
 const PHONE_NUDGE: Nudges = {
   "body-world": [-26, -12], "roles-world": [-55, 62], "pets-syllables": [16, -19], "places": [-8, 62],
   "numbers": [-41, 126], "numbers-time": [18, 42], "foods": [-8, -27], "colors": [-12, 28], "feelings": [0, -41],
-  "ar-verbs": [-12, 6], "er-verbs": [22, -4], "ir-verbs": [-14, 4], "preterite": [-8, 14], "conditional": [14, -4], "advanced": [-20, 12],
+  "ar-verbs": [-12, 6], "er-verbs": [22, -4], "ir-verbs": [-26, 12], "preterite": [-8, 20], "conditional": [14, -4], "advanced": [-20, 12],
 }
 const WIDE_NUDGE: Nudges = {
   "body-world": [-20, -10], "roles-world": [-60, 60], "pets-syllables": [25, -30], "places": [20, 40],
@@ -121,6 +121,7 @@ const REGIONS = {
 
 export default function MapboxMap({ stops, currentId, onSelectSection, openSectionId, onHoverSound, flyToSectionId }: MapboxMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const switchRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<{ marker: maplibregl.Marker; category: "nouns" | "verbs"; sectionId: string }[]>([])
   const [activeRegion, setActiveRegion] = useState<"nouns" | "verbs">(MAP_NODES.find((n) => n.sectionId === currentId)?.category ?? "nouns")
@@ -139,6 +140,9 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
     const nodes = region === "nouns" ? NOUN_NODES : VERB_NODES
     const bounds = computeBounds(nodes)
     const padding = getBoundsPadding(region)
+    // Keep pins clear of the Nouns / Verbs switch, wherever the phone puts it.
+    const box = containerRef.current?.getBoundingClientRect(), sw = switchRef.current?.getBoundingClientRect()
+    if (box && sw && window.innerWidth < 768) padding.bottom = Math.max(padding.bottom, box.bottom - sw.top + 22)
     map.fitBounds(bounds as [[number, number], [number, number]], {
       padding,
       duration: options?.duration ?? 1200,
@@ -453,7 +457,7 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
       )}
 
       {/* Which half of the Americas */}
-      <div role="group" aria-label="Part of the map" className="absolute right-3 z-10 flex flex-col gap-1.5" style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)" }}>
+      <div ref={switchRef} role="group" aria-label="Part of the map" className="absolute right-3 z-10 flex flex-col gap-1.5" style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)" }}>
         {(["nouns", "verbs"] as const).map((region) => {
           const r = REGIONS[region], on = activeRegion === region
           return (

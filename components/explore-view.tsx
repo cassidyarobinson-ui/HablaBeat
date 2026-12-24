@@ -79,8 +79,10 @@ export default function ExploreView(p: Props) {
 
   return (
     <div data-testid="explore" className="min-h-[100dvh] pb-28 text-slate-900" style={{ background: "linear-gradient(180deg,#ffffff 0%,#eaf4fb 100%)" }}>
+      {/* Keeps the page from scrolling under the clock and camera */}
+      <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-white" style={{ height: "env(safe-area-inset-top)" }} />
       {/* The route: one chip per country */}
-      <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-5 pb-4 lg:px-10" style={{ scrollbarWidth: "none" }}>
+      <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-2 pb-3 lg:px-10 lg:pt-5 lg:pb-4" style={{ scrollbarWidth: "none" }}>
         {stops.map((s, i) => {
           const done = s.done === s.songs.length
           return (
@@ -108,7 +110,7 @@ export default function ExploreView(p: Props) {
           className={`overflow-hidden rounded-3xl bg-white lg:grid lg:grid-cols-[4fr_5fr] ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
           style={{ boxShadow: "0 10px 30px rgba(15,23,42,.12)" }}>
           {/* Picture */}
-          <div className="relative h-60 lg:h-full lg:min-h-[600px]" style={{ touchAction: "pan-y" }}
+          <div className="relative h-40 lg:h-full lg:min-h-[600px]" style={{ touchAction: "pan-y" }}
             onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
             onTouchEnd={(e) => swipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -121,7 +123,7 @@ export default function ExploreView(p: Props) {
             {!p.bunnyHidden && (
               <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/me-bunny.svg" alt="" className="h-16 w-16 lg:h-24 lg:w-24" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
+                <img src="/images/me-bunny.svg" alt="" className="h-14 w-14 lg:h-24 lg:w-24" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
               </button>
             )}
             {p.bunnyOverlay}

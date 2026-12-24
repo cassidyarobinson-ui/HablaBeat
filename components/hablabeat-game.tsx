@@ -3524,7 +3524,7 @@ export default function HablaBeat() {
     const TabHeader = ({ title, tab }: { title: string; tab?: NavTab }) => (
       <>
       {tab && <BottomNav tab={tab} onChange={setHomeView} />}
-      <div className="flex items-center px-4 pt-4 pb-3 gap-3 sticky top-0 z-10" style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
+      <div className="flex items-center px-4 pb-3 gap-3 sticky top-0 z-10" style={{ marginTop: "calc(env(safe-area-inset-top) * -1)", paddingTop: "calc(env(safe-area-inset-top) + 1rem)", background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
         {!tab && <button
           onClick={() => setHomeView(homeView === "words" ? "cards" : homeView === "all" ? "passport" : "dashboard")}
           aria-label="Back"
