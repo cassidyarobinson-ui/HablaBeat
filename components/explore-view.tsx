@@ -48,8 +48,10 @@ type Props = {
   coins: number
   onCoins: () => void
   onPassport: () => void
-  /** Today's song and review. */
-  today: React.ReactNode
+  /** Today's song is finished. */
+  songDone: boolean
+  /** Today's words, once the song is done. */
+  review: React.ReactNode
 }
 
 export default function ExploreView(p: Props) {
@@ -92,10 +94,10 @@ export default function ExploreView(p: Props) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/landing/logo.webp" alt="HablaBeat" className="h-8 w-auto" />
         <button onClick={p.onCoins} data-testid="coins" aria-label={`${p.coins} coins. Open the bunny's closet`} className="ml-auto min-h-[44px] rounded-full px-2.5 text-lg font-black active:scale-95 transition-transform">💰 {p.coins.toLocaleString()}</button>
-        <button onClick={p.onPassport} data-testid="streak" aria-label={`${p.streak} day streak`} className="min-h-[44px] rounded-full pl-2 text-lg font-black active:scale-95 transition-transform">🔥 {p.streak}</button>
+        <button onClick={p.onPassport} data-testid="streak" aria-label={`${p.streak} day streak. ${p.songDone ? "Today's song is done" : "Finish a song today to add a day"}`} className="min-h-[44px] rounded-full pl-2 text-lg font-black active:scale-95 transition-transform"><span style={p.songDone ? undefined : { filter: "grayscale(1)", opacity: 0.55 }}>🔥</span> {p.streak}</button>
       </header>
       {/* The route: one chip per country */}
-      <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-2 pb-3 lg:px-10 lg:pt-3 lg:pb-4" style={{ scrollbarWidth: "none" }}>
+      <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:px-10 lg:pt-3 lg:pb-4" style={{ scrollbarWidth: "none" }}>
         {stops.map((s, i) => {
           const done = s.done === s.songs.length
           return (
@@ -119,18 +121,18 @@ export default function ExploreView(p: Props) {
       </nav>
 
       <div className="mx-auto max-w-md px-4 lg:max-w-5xl">
-        {p.today}
+        {p.review}
         <article key={stop.id} onAnimationEnd={(e) => { if (e.target === e.currentTarget) p.onSlideEnd() }}
           className={`overflow-hidden rounded-3xl bg-white lg:grid lg:grid-cols-[4fr_5fr] ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
           style={{ boxShadow: "0 10px 30px rgba(15,23,42,.12)" }}>
           {/* Picture */}
-          <div className="relative h-40 lg:h-full lg:min-h-[600px]" style={{ touchAction: "pan-y" }}
+          <div className="relative h-32 lg:h-full lg:min-h-[600px]" style={{ touchAction: "pan-y" }}
             onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
             onTouchEnd={(e) => swipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/images/backgrounds/song-${shown.number}.webp`} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 60%" }} />
             <div className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.78) 55%,rgba(255,255,255,0) 100%)" }} />
-            <div className="relative px-5 pt-5">
+            <div className="relative px-5 pt-4 lg:pt-5">
               <h1 className="text-3xl font-black uppercase leading-none tracking-tight">{stop.country}</h1>
               <p className="mt-1.5 text-lg font-semibold">{stop.flag} Stop {index + 1}: {stop.place}</p>
             </div>
@@ -143,7 +145,7 @@ export default function ExploreView(p: Props) {
           </div>
 
           {/* Songs */}
-          <div className="px-5 pb-6 pt-5 lg:px-8 lg:py-8">
+          <div className="px-5 pb-6 pt-4 lg:px-8 lg:py-8">
             <p className="text-sm font-bold uppercase tracking-wide text-slate-600">Topic • {p.topics[shown.number]}</p>
             <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
               <h2 className="text-[1.75rem] font-black leading-tight">{shown.title}</h2>

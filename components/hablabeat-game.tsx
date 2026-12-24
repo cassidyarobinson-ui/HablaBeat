@@ -1,6 +1,6 @@
 "use client"
 
-import { downloadSong, isApp, SITE, songMB, songMinutes, useSongFiles } from "@/lib/songs/downloads"
+import { downloadSong, isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
 import BottomNav, { type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
 import React, { useState, useRef, useEffect, useCallback } from "react"
@@ -22,7 +22,7 @@ const VocabCardsView = dynamic(() => import("@/components/vocab-cards-view"), { 
 const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr: false })
 import { SectionCards } from "@/components/vocab-cards-view"
 import ExploreView from "@/components/explore-view"
-import TodayCard from "./today-card"
+import ReviewRow from "./review-row"
 import BunnyCloset from "./bunny-closet"
 import RecallTest from "./recall-test"
 import CelebrationView, { clock, ReminderScreen, type Celebration } from "./celebrations"
@@ -3914,21 +3914,9 @@ export default function HablaBeat() {
     const { allSecs, missionSec, missionCat, missionCountry, stops } = getRoute()
     const songOf = (n: number) => missionSec.songs.find((x: any) => x.number === n)
 
-    // Today's song: the one finished today, else the next new one from where the
-    // player left off, else a different favorite of the route each day.
-    const isPlayed = (n: number) => (popHighScores[n] ?? 0) > 0
-    const fresh = nextNewSong()
-    const todaySong = (daily.songDone && allSongs.find((x) => x.number === daily.song))
-      || fresh || allSongs[new Date().getDate() % allSongs.length]
-    const played = allSongs.filter((x) => isPlayed(x.number)).map((x) => x.number)
-    const todayWords = dailyReview(comprehension, daily.songDone && daily.song ? [daily.song, ...played] : played)
-    const todayCard = (
-      <TodayCard song={{ title: todaySong.title, topic: SONG_DESCRIPTIONS[todaySong.number] }}
-        songDone={daily.songDone} reviewDone={daily.reviewDone} reviewCount={todayWords.length}
-        minutes={(daily.songDone ? 0 : songMinutes(todaySong.number)) + (daily.reviewDone ? 0 : 1)}
-        onSong={() => handlePlayDDR(todaySong.id, todaySong.categoryId, todaySong.sectionId)}
-        onReview={() => setReview(todayWords)} />
-    )
+    // After today's song: a few words to review. Before it, the card below is the plan.
+    const played = allSongs.filter((x: { number: number }) => (popHighScores[x.number] ?? 0) > 0).map((x: { number: number }) => x.number)
+    const todayWords = daily.songDone && !daily.reviewDone ? dailyReview(comprehension, daily.song ? [daily.song, ...played] : played) : []
 
     const bunnyOverlay = (
       <>
@@ -4052,7 +4040,8 @@ export default function HablaBeat() {
           coins={totalVocabBank}
           onCoins={() => { setHomeView("closet"); window.scrollTo(0, 0) }}
           onPassport={() => { setHomeView("passport"); window.scrollTo(0, 0) }}
-          today={todayCard}
+          songDone={daily.songDone}
+          review={todayWords.length > 0 && <ReviewRow count={todayWords.length} onReview={() => setReview(todayWords)} />}
         />
         {review && (
           <RecallTest title="Today's words" practice={review} daily onClose={(r) => {

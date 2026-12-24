@@ -29,8 +29,6 @@ const REMOTE: SongFile = { state: "remote" }
 export const isApp = () => Capacitor.isNativePlatform()
 export const isBundled = (n: number) => manifest.bundled.includes(n)
 export const songBytes = (n: number) => SONGS[n]?.bytes ?? 0
-/** Songs are saved at 128 kbps: 16,000 bytes a second. */
-export const songMinutes = (n: number) => Math.max(1, Math.round(songBytes(n) / 16_000 / 60))
 export const songMB = (n: number) => (songBytes(n) / 1e6).toFixed(1)
 
 const fileName = (n: number) => `song-${n}-${SONGS[n].sha256.slice(0, 10)}.m4a`
