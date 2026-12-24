@@ -12,8 +12,9 @@ import { ChevronLeft, Play, Pause } from "lucide-react"
 import { translateWord } from "@/lib/spanish-dictionary"
 import Image from "next/image"
 import { getPointer, firePointerEffect, POINTER_KEYFRAMES } from "@/lib/pointers"
-import { useGamepad, type PadButton, type PadMapping, loadPadMapping, savePadMapping, clearPadMapping } from "@/hooks/use-gamepad"
+import { useGamepad, type PadButton, type PadDirection, type PadMapping, loadPadMapping, savePadMapping, clearPadMapping } from "@/hooks/use-gamepad"
 import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
+import PadSetup from "./pad-setup"
 import RecallTest from "./recall-test"
 import { SongLoader, useSongAudio } from "./song-loader"
 import { hasRecall } from "@/lib/songs/quiz"
@@ -294,53 +295,7 @@ const SONG_KEYWORDS: Record<number, Set<string>> = {
   50: new Set(["onda","padre","órale","manches","guay","chévere","bacán","vale","aguas","frases","vas","encajar","feliz","también","libro","amigo","bien","chido","rollo","ruido","serio","va","creo","ajá","jerga","lugar","hablas","flow","natural","hablar","méxico","españa","chile","perú","eres","tú","bueno","parte","club","sí","ahora","hablo","viviera","cancún","preguntan","aprendiste","fácil","rola","listo"]),
 }
 
-let sharedContext: AudioContext | null = null
-function soundContext() {
-  return (sharedContext ??= new (window.AudioContext || (window as any).webkitAudioContext)())
-}
-
 export default function DDRGame({ songNumber, songTitle, userName = "", userPhoto = "", totalChallengesSent = 0, challengesWon = 0, dailyStreak = 0, totalVocabBank = 0, bestFlow = 0, initialChallengePhone = "", onBack, onNextSong, onGameEnd, onChallengeSent, activeTheme = "theme-default", activePointer = "pointer-bunny", storeOwned = ["pointer-bunny"], onEquipTheme, onEquipPointer, danceMode = false, onOpenBank, onRecallCoins }: DDRGameProps) {
-  // Sound effects for interactive coins/carrots
-  const playCoinSound = () => {
-    try {
-      const ctx = soundContext()
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.type = "sine"
-      osc.frequency.setValueAtTime(1200, ctx.currentTime)
-      osc.frequency.exponentialRampToValueAtTime(1800, ctx.currentTime + 0.05)
-      osc.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + 0.1)
-      gain.gain.setValueAtTime(0.15, ctx.currentTime)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2)
-      osc.start(ctx.currentTime)
-      osc.stop(ctx.currentTime + 0.2)
-    } catch {}
-  }
-  const playCarrotSound = () => {
-    try {
-      const ctx = soundContext()
-      const bufferSize = ctx.sampleRate * 0.08
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
-      const data = buffer.getChannelData(0)
-      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 3)
-      const src = ctx.createBufferSource()
-      src.buffer = buffer
-      const filter = ctx.createBiquadFilter()
-      filter.type = "bandpass"
-      filter.frequency.value = 3000
-      filter.Q.value = 1.5
-      const gain = ctx.createGain()
-      gain.gain.setValueAtTime(0.25, ctx.currentTime)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08)
-      src.connect(filter)
-      filter.connect(gain)
-      gain.connect(ctx.destination)
-      src.start(ctx.currentTime)
-    } catch {}
-  }
-
   const [gameState, setGameState] = useState<"loading" | "setup" | "playing" | "error" | "ended">("loading")
   const hasSeenTutorial = typeof window !== "undefined" && localStorage.getItem("hablabeat-tutorial-done") === "true"
   const [tutorialStep, setTutorialStep] = useState(hasSeenTutorial ? 5 : 0)
@@ -379,6 +334,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   const comboShieldUsedRef = useRef(false)
   /** Ends the song a fixed time after the last note, whatever the volume does */
   const fadeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const endedAtRef = useRef(0)
   const readyRef = useRef<HTMLDivElement>(null)
   const [countdown, setCountdown] = useState(0)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -722,10 +678,11 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
               `
 
               const english = note.english && note.english.toLowerCase() !== note.text.toLowerCase() ? note.english : ""
-              const size = note.text.length > 12 ? 13 : note.text.length > 8 ? 15 : note.text.length > 3 ? 19 : 24
+              const wide = isMobileRef.current ? 1 : 1.7 // read from across the room on a TV
+              const size = Math.round((note.text.length > 12 ? 13 : note.text.length > 8 ? 15 : note.text.length > 3 ? 19 : 24) * wide)
               noteEl.innerHTML = `
                 <div style="max-width:100%;padding:5px 8px 6px;border-radius:10px;background:rgba(15,23,42,.78);text-align:center">
-                  ${english ? `<div style="font-size:13px;font-weight:700;color:#fde68a;line-height:1.15">${english}</div>` : ""}
+                  ${english ? `<div style="font-size:${Math.round(13 * wide)}px;font-weight:700;color:#fde68a;line-height:1.15">${english}</div>` : ""}
                   <div style="font-size:${size}px;font-weight:900;color:#fff;line-height:1.2;white-space:nowrap">${note.text}</div>
                 </div>
                 <div style="width:80%;max-width:140px;height:5px;margin-top:3px;border-radius:3px;background:${laneColor}"></div>
@@ -968,8 +925,10 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
         if (btn === "start") { togglePause(); return }
         const lane = padLaneMap[btn]
         if (lane !== undefined) handleLaneHit(lane)
-      } else if (gameState === "paused" && btn === "start") {
-        togglePause()
+      } else if (gameState === "ended" && recall !== "open" && Date.now() - endedAtRef.current > 2500) {
+        // The wait keeps the last steps of the song from picking for you.
+        if (btn === "right" || btn === "start") onNextSong?.()
+        else if (btn === "left") resetGame()
       }
     },
     onRawPress: (inputs) => {
@@ -1417,6 +1376,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   // Fire onGameEnd when game ends; auto-open challenge modal if pre-selected friend
   useEffect(() => {
     if (gameState === "ended") {
+      endedAtRef.current = Date.now()
       if (onGameEnd) {
         const { grade } = getGrade()
         onGameEnd(songNumber, maxComboRef.current, scoreRef.current, grade)
@@ -1485,391 +1445,6 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     return (
       <SongLoader song={songNumber} title={songTitle} error={gameState === "error"} onBack={onBack}
         onRetry={() => { audioRef.current = null; setLoadAttempt((n) => n + 1) }} />
-    )
-  }
-
-  // (legacy setup screen — kept gated so unreachable but compilable)
-  if (false) {
-    return (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center" style={{
-        background: "rgba(0,0,0,0.85)",
-        backdropFilter: "blur(8px)",
-      }}>
-        <style>{`
-          @keyframes btnBounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-          @keyframes rotateHint { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
-        `}</style>
-
-        {/* Centered modal card */}
-        <div className="w-full max-w-sm mx-4 rounded-3xl overflow-hidden" style={{
-          background: "linear-gradient(180deg, rgba(30,27,75,0.95), rgba(15,5,32,0.98))",
-          border: "1.5px solid rgba(255,255,255,0.15)",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
-        }} onClick={e => e.stopPropagation()}>
-
-          {/* Song image header */}
-          <div className="relative h-32 overflow-hidden">
-            <img src={`/images/backgrounds/song-${songNumber}.webp`} alt={songTitle}
-              style={{ width: "100%", height: "100%", objectFit: "cover", filter: "brightness(0.6)" }} />
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <h2 className="text-white font-black text-2xl text-center" style={{ textShadow: "0 2px 12px rgba(0,0,0,0.8)" }}>{songTitle}</h2>
-            </div>
-          </div>
-
-          <div className="px-5 py-5 space-y-4">
-            {/* Speed selection */}
-            <div>
-              <p className="text-white/60 font-bold text-sm mb-3 text-center">Choose Speed</p>
-              <div className="flex gap-2">
-                {([["slower", "Slower"], ["normal", "Normal"]] as const).map(([key, label]) => (
-                  <button key={key} onClick={() => setSpeed(key)}
-                    className="flex-1 py-3 rounded-full font-black text-sm transition-all active:scale-90"
-                    style={speed === key ? {
-                      background: "linear-gradient(135deg, #4a7cdb, #6366f1)",
-                      color: "white",
-                      border: "2px solid rgba(255,255,255,0.4)",
-                      boxShadow: "0 4px 16px rgba(74,124,219,0.4)",
-                    } : {
-                      background: "rgba(255,255,255,0.08)",
-                      color: "rgba(255,255,255,0.5)",
-                      border: "1.5px solid rgba(255,255,255,0.15)",
-                    }}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-center text-xs text-white/30 mt-2">{totalNotes} vocab words</p>
-            </div>
-
-            {/* Calibrate pad */}
-            {padConnected && (
-              <button
-                onClick={() => { setCalibrating(true); setCalibrationStep(0); setCalibrationData({}) }}
-                className="w-full py-2.5 rounded-full font-bold text-sm transition-all active:scale-95"
-                style={{
-                  background: padMapping ? "rgba(34,197,94,0.15)" : "rgba(251,191,36,0.15)",
-                  color: padMapping ? "#4ade80" : "#fbbf24",
-                  border: `1.5px solid ${padMapping ? "rgba(34,197,94,0.4)" : "rgba(251,191,36,0.4)"}`,
-                }}>
-                🎮 {padMapping ? "Pad Calibrated ✓" : "Calibrate Dance Pad"}
-              </button>
-            )}
-
-
-            {/* Start button */}
-            <button onClick={() => { const skip = localStorage.getItem("hablabeat-tutorial-done") === "true"; setTutorialStep(skip ? 5 : 0); tutorialStepRef.current = skip ? 5 : 0; setTutorialComplete(false); startGame() }}
-              className="w-full py-4 rounded-full font-black text-xl text-white transition-all active:scale-95"
-              style={{
-                background: "linear-gradient(135deg, #4a7cdb, #6366f1)",
-                boxShadow: "0 4px 25px rgba(74,124,219,0.5)",
-              }}>
-              <span style={{ display: "inline-block", animation: "btnBounce 0.7s ease-in-out infinite" }}>▶</span> Start!
-            </button>
-
-            {/* Back */}
-            <button onClick={onBack}
-              className="w-full py-2 text-white/40 text-sm font-bold text-center active:scale-95 transition-all">
-              ← Back
-            </button>
-          </div>
-        </div>
-
-        {false && <>
-        {[
-          { left: "10%", size: 22, duration: "7.5s", delay: "1s",   rotate: 20 },
-          { left: "30%", size: 18, duration: "6s",   delay: "3s",   rotate: -15 },
-          { left: "55%", size: 20, duration: "8s",   delay: "2s",   rotate: 30 },
-          { left: "70%", size: 16, duration: "7s",   delay: "4.5s", rotate: -25 },
-          { left: "85%", size: 22, duration: "6.5s", delay: "0.5s", rotate: 10 },
-        ].map((c, i) => (
-          <div key={`setup-carrot-${i}`} onClick={playCarrotSound} onMouseEnter={playCarrotSound} style={{
-            position: "absolute",
-            left: c.left,
-            top: "-50px",
-            fontSize: `${c.size}px`,
-            animation: `setupCarrotFall ${c.duration} ${c.delay} ease-in infinite`,
-            ["--r" as any]: `${c.rotate}deg`,
-            zIndex: 1,
-            cursor: "pointer",
-            filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.1))",
-          }}>🥕</div>
-        ))}
-
-        {/* Iridescent bubble decorations */}
-        {bubbles.map((b, i) => (
-          <div
-            key={i}
-            className="absolute rounded-full pointer-events-none"
-            style={{
-              width: b.size,
-              height: b.size,
-              top: b.top,
-              left: b.left,
-              opacity: b.opacity,
-              background: `radial-gradient(circle at 30% 28%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.3) 18%, hsl(${b.hue},80%,75%) 40%, hsl(${b.hue + 30},70%,80%) 65%, rgba(255,255,255,0.1) 100%)`,
-              border: "1.5px solid rgba(255,255,255,0.6)",
-              boxShadow: `inset 0 -4px 8px rgba(255,255,255,0.3), 0 2px 8px rgba(100,200,255,0.2)`,
-            }}
-          />
-        ))}
-
-        <div className="mx-auto w-full flex flex-col gap-3 relative z-10">
-
-          {/* Header bar — full width on desktop */}
-          {(() => {
-            const songDescriptions: Record<number, string> = {
-              1:  "The Spanish alphabet letters",
-              2:  "The special letters in Spanish",
-              3:  "Spanish vowel sounds",
-              4:  "Body parts and face vocab",
-              5:  "Clothing words in Spanish",
-              6:  "Family members in Spanish",
-              7:  "Jobs and careers vocab",
-              8:  "Vowels with a unicorn twist",
-              9:  "Pets and animals vocab",
-              10: "Animal habitats and homes",
-              11: "Rooms in your house",
-              12: "Where is it? location words",
-              13: "Giving and following directions",
-              14: "Numbers one through twenty",
-              15: "Counting by tens to one hundred",
-              16: "Days, months, and seasons",
-              17: "Telling time in Spanish",
-              18: "Colors in Spanish",
-              19: "Feelings and emotions",
-              20: "Hunger and thirst expressions",
-              21: "Fruit names in Spanish",
-              22: "Vegetable names in Spanish",
-              23: "Breakfast, lunch, and dinner",
-              24: "Ordering and asking for things",
-              25: "AR verbs conjugation",
-              26: "Gustar — to like something",
-              27: "Estar — to be (temporary)",
-              28: "ER verbs conjugation",
-              29: "Tener — to have",
-              30: "Ser — to be (permanent)",
-              31: "IR verbs conjugation",
-              32: "IR — to go places",
-              33: "Decir — to say or tell",
-              34: "When to use preterite tense",
-              35: "AR verbs in the past",
-              36: "ER and IR verbs in the past",
-              37: "Irregular past tense verbs",
-              38: "Imperfect tense for the past",
-              39: "Irregular imperfect verbs",
-              40: "Imperfect vs preterite tense",
-              41: "Future tense in Spanish",
-              42: "Irregular future tense verbs",
-              43: "Conditional — would do something",
-              44: "Irregular conditional verbs",
-              45: "Personal and reflexive pronouns",
-              46: "Direct and indirect object pronouns",
-              47: "Commands and instructions",
-              48: "Por vs para — tricky prepositions",
-              49: "Subjunctive mood basics",
-              50: "Fun phrases and expressions",
-            }
-            const desc = songDescriptions[songNumber] ?? "Vocabulary and grammar"
-            return (
-              <div className="w-full" style={{ background: "#4a7cdb" }}>
-                <div className="flex items-center gap-2 px-4 py-2">
-                  <button
-                    onClick={onBack}
-                    className="w-7 h-7 rounded-full flex items-center justify-center font-black text-sm active:scale-90 transition-all flex-shrink-0"
-                    style={{ background: "rgba(255,255,255,0.2)", color: "#ffffff" }}
-                  >
-                    <ChevronLeft className="h-4 w-4 text-white" />
-                  </button>
-                  <h1 className="font-black text-base text-white leading-tight">{songTitle}</h1>
-                  <span className="text-xs font-semibold text-white/70">·</span>
-                  <p className="text-xs font-semibold text-white/70 truncate">{desc}</p>
-                </div>
-              </div>
-            )
-          })()}
-
-          {/* Content area — constrained width */}
-          <div className={`mx-auto w-full px-4 flex flex-col gap-3 ${danceMode ? "max-w-2xl pb-4" : "max-w-md pt-2 pb-12"}`}>
-
-          {/* Mission card — frosted glass */}
-          <div className="rounded-3xl px-5 py-4 shadow-lg" style={{
-            background: "rgba(255,255,255,0.6)",
-            backdropFilter: "blur(20px)",
-            border: "1.5px solid rgba(255,255,255,0.85)"
-          }}>
-            <p className="font-black mb-2 text-base" style={{ color: "#4a7cdb" }}>🎯 Your Mission:</p>
-            <p className="text-base leading-relaxed font-medium" style={{ color: "#18181b" }}>Hit the words with your arrows to collect coins for your vocab bank!</p>
-          </div>
-
-          {/* Speed card — frosted glass with pill buttons matching home style */}
-          <div className="rounded-3xl px-5 py-5 shadow-lg" style={{
-            background: "rgba(255,255,255,0.6)",
-            backdropFilter: "blur(20px)",
-            border: "1.5px solid rgba(255,255,255,0.85)"
-          }}>
-            <p className="font-black text-gray-800 mb-3">Speed</p>
-            <style>{`
-              @keyframes btnBounce {
-                0%, 100% { transform: translateY(0px); }
-                50% { transform: translateY(-3px); }
-              }
-            `}</style>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setSpeed("slower")}
-                className="flex-1 py-3.5 px-5 rounded-full font-black text-sm transition-all active:scale-90 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                style={speed === "slower" ? {
-                  background: "#dbe6f8",
-                  color: "#4a7cdb",
-                  boxShadow: "0 2px 8px rgba(74,124,219,0.2)",
-                  border: "2px solid #4a7cdb",
-                } : { background: "#f0f4ff", color: "#4a7cdb", border: "1.5px solid #bdd0ef", boxShadow: "0 1px 2px rgba(74,124,219,0.08)" }}
-              >
-                Slower
-              </button>
-              <button
-                onClick={() => setSpeed("normal")}
-                className="flex-1 py-3.5 px-5 rounded-full font-black text-sm transition-all active:scale-90 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                style={speed === "normal" ? {
-                  background: "#dbe6f8",
-                  color: "#4a7cdb",
-                  boxShadow: "0 2px 8px rgba(74,124,219,0.2)",
-                  border: "2px solid #4a7cdb",
-                } : { background: "#f0f4ff", color: "#4a7cdb", border: "1.5px solid #bdd0ef", boxShadow: "0 1px 2px rgba(74,124,219,0.08)" }}
-              >
-                Normal
-              </button>
-            </div>
-            <p className="text-center text-sm text-gray-500 mt-3">{totalNotes} vocab words</p>
-          </div>
-
-          {/* Calibrate Pad button — only show when pad connected */}
-          {padConnected && (
-            <button
-              onClick={() => {
-                setCalibrating(true)
-                setCalibrationStep(0)
-                setCalibrationData({})
-              }}
-              className="w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 flex items-center justify-center gap-2"
-              style={{
-                background: padMapping ? "rgba(34,197,94,0.15)" : "rgba(251,191,36,0.15)",
-                color: padMapping ? "#16a34a" : "#d97706",
-                border: `1.5px solid ${padMapping ? "#22c55e" : "#fbbf24"}`,
-              }}
-            >
-              🎮 {padMapping ? "Pad Calibrated ✓ — Recalibrate" : "Calibrate Dance Pad"}
-            </button>
-          )}
-
-          {/* Start button — teal→green gradient with glow + outer ring */}
-          <div className="rounded-full p-[3px] shadow-2xl mt-1" style={{
-            background: "linear-gradient(135deg, rgba(255,255,255,0.6), rgba(255,255,255,0.1))",
-            boxShadow: "0 0 0 3px rgba(255,255,255,0.35), 0 8px 32px rgba(74,124,219,0.4)"
-          }}>
-            <button
-              onClick={() => { const skip = localStorage.getItem("hablabeat-tutorial-done") === "true"; setTutorialStep(skip ? 5 : 0); tutorialStepRef.current = skip ? 5 : 0; setTutorialComplete(false); startGame() }}
-              className="w-full py-5 rounded-full font-black text-2xl text-white transition-all active:scale-95 flex items-center justify-center gap-3"
-              style={{
-                background: "linear-gradient(135deg, #5b9be6, #4a7cdb, #3d6bc4)",
-                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4)"
-              }}
-            >
-              <span style={{ display: "inline-block", animation: "btnBounce 0.7s ease-in-out infinite" }}>▶</span> Start!
-            </button>
-          </div>
-          </div>
-          </div>
-
-        </>}
-
-        {/* Calibration overlay */}
-        {calibrating && (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.85)" }}>
-            <div className="text-center p-8 rounded-3xl max-w-sm mx-4" style={{
-              background: "linear-gradient(135deg, #1e293b, #0f172a)",
-              border: "2px solid rgba(255,255,255,0.2)",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
-            }}>
-              <h2 className="text-2xl font-black text-white mb-2">🎮 Calibrate Pad</h2>
-              <p className="text-white/60 text-sm mb-6">Step on each arrow when prompted</p>
-
-              {/* Arrow display grid */}
-              <div className="relative w-48 h-48 mx-auto mb-6">
-                {/* Up */}
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-16 h-16 rounded-xl flex items-center justify-center text-3xl transition-all duration-300" style={{
-                  background: calibrationSteps[calibrationStep] === "up" ? "rgba(59,130,246,0.3)" : calibrationData.up ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.05)",
-                  border: calibrationSteps[calibrationStep] === "up" ? "3px solid #3b82f6" : calibrationData.up ? "2px solid #22c55e" : "2px solid rgba(255,255,255,0.1)",
-                  transform: calibrationSteps[calibrationStep] === "up" ? "translateX(-50%) scale(1.15)" : "translateX(-50%) scale(1)",
-                  boxShadow: calibrationSteps[calibrationStep] === "up" ? "0 0 20px rgba(59,130,246,0.4)" : "none",
-                }}>
-                  {calibrationData.up ? "✅" : "⬆️"}
-                </div>
-                {/* Down */}
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-16 rounded-xl flex items-center justify-center text-3xl transition-all duration-300" style={{
-                  background: calibrationSteps[calibrationStep] === "down" ? "rgba(59,130,246,0.3)" : calibrationData.down ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.05)",
-                  border: calibrationSteps[calibrationStep] === "down" ? "3px solid #3b82f6" : calibrationData.down ? "2px solid #22c55e" : "2px solid rgba(255,255,255,0.1)",
-                  transform: calibrationSteps[calibrationStep] === "down" ? "translateX(-50%) scale(1.15)" : "translateX(-50%) scale(1)",
-                  boxShadow: calibrationSteps[calibrationStep] === "down" ? "0 0 20px rgba(59,130,246,0.4)" : "none",
-                }}>
-                  {calibrationData.down ? "✅" : "⬇️"}
-                </div>
-                {/* Left */}
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-16 h-16 rounded-xl flex items-center justify-center text-3xl transition-all duration-300" style={{
-                  background: calibrationSteps[calibrationStep] === "left" ? "rgba(59,130,246,0.3)" : calibrationData.left ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.05)",
-                  border: calibrationSteps[calibrationStep] === "left" ? "3px solid #3b82f6" : calibrationData.left ? "2px solid #22c55e" : "2px solid rgba(255,255,255,0.1)",
-                  transform: calibrationSteps[calibrationStep] === "left" ? "translateY(-50%) scale(1.15)" : "translateY(-50%) scale(1)",
-                  boxShadow: calibrationSteps[calibrationStep] === "left" ? "0 0 20px rgba(59,130,246,0.4)" : "none",
-                }}>
-                  {calibrationData.left ? "✅" : "⬅️"}
-                </div>
-                {/* Right */}
-                <div className="absolute right-0 top-1/2 -translate-y-1/2 w-16 h-16 rounded-xl flex items-center justify-center text-3xl transition-all duration-300" style={{
-                  background: calibrationSteps[calibrationStep] === "right" ? "rgba(59,130,246,0.3)" : calibrationData.right ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.05)",
-                  border: calibrationSteps[calibrationStep] === "right" ? "3px solid #3b82f6" : calibrationData.right ? "2px solid #22c55e" : "2px solid rgba(255,255,255,0.1)",
-                  transform: calibrationSteps[calibrationStep] === "right" ? "translateY(-50%) scale(1.15)" : "translateY(-50%) scale(1)",
-                  boxShadow: calibrationSteps[calibrationStep] === "right" ? "0 0 20px rgba(59,130,246,0.4)" : "none",
-                }}>
-                  {calibrationData.right ? "✅" : "➡️"}
-                </div>
-              </div>
-
-              <p className="text-xl font-black text-blue-400 mb-4" style={{ animation: "playPulse 1.2s ease-in-out infinite" }}>
-                Step on {calibrationSteps[calibrationStep]?.toUpperCase()} arrow!
-              </p>
-
-              <div className="flex gap-2 mt-4">
-                <button
-                  onClick={() => {
-                    setCalibrating(false)
-                    setCalibrationStep(0)
-                    setCalibrationData({})
-                  }}
-                  className="flex-1 py-2.5 rounded-full font-bold text-sm text-white/60"
-                  style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.15)" }}
-                >
-                  Cancel
-                </button>
-                {padMapping && (
-                  <button
-                    onClick={() => {
-                      clearPadMapping()
-                      setPadMapping(null)
-                      setCalibrating(false)
-                      setCalibrationStep(0)
-                      setCalibrationData({})
-                    }}
-                    className="flex-1 py-2.5 rounded-full font-bold text-sm text-red-400"
-                    style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)" }}
-                  >
-                    Reset to Default
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
     )
   }
 
@@ -1950,6 +1525,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
           )}
 
           <div className="w-full mt-4 space-y-2">
+            {padConnected && <p className="text-sm font-bold text-gray-800">On your pad: {onNextSong ? "→ next song, " : ""}← play again</p>}
             {onNextSong && (
               <button onClick={onNextSong} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Next song</button>
             )}
@@ -2004,10 +1580,19 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
               <button onClick={resumeSong} className="w-full min-h-[52px] rounded-full font-black active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Resume</button>
               <button onClick={resetGame} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Start over</button>
               <button onClick={() => setShowLoadout(true)} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Speed and arrows</button>
+              {padConnected && (
+                <button onClick={() => { setCalibrationStep(0); setCalibrationData({}); setCalibrating(true) }} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Set up dance pad</button>
+              )}
               <button onClick={onBack} className="w-full min-h-[48px] mt-2 rounded-full font-bold text-white/80">Quit song</button>
             </div>
           )}
         </div>
+      )}
+
+      {calibrating && (
+        <PadSetup step={calibrationSteps[calibrationStep]} done={calibrationData} canReset={!!padMapping}
+          onCancel={() => setCalibrating(false)}
+          onReset={() => { clearPadMapping(); setPadMapping(null); setCalibrating(false) }} />
       )}
 
       {/* Loadout overlay — shown when gear button tapped */}
