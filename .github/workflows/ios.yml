@@ -1,0 +1,107 @@
+# Builds the iPhone app on a GitHub Mac.
+#   claude/ios-cleanup  test build only: nothing is signed or sent to Apple
+#   ios-release         also uploads the app to App Store Connect (TestFlight)
+# Uploading needs three repository secrets: APPLE_KEY_ID, APPLE_ISSUER_ID, APPLE_API_KEY.
+name: iPhone app
+
+on:
+  push:
+    branches: [claude/ios-cleanup, ios-release]
+    paths-ignore: ["docs/**", "**/*.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/ios-release' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Build the web files
+        run: |
+          npm install -g pnpm@10.28.0
+          pnpm install --frozen-lockfile
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          npm run build:ios
+
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/HablaBeat.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*(Info.plist|icon)|ARCHIVE" || {
+              grep -E "error:" "$RUNNER_TEMP/archive.log" | sort -u | head -8 | sed 's/^/::error::/'; exit 1; }
+          APP="$RUNNER_TEMP/HablaBeat.xcarchive/Products/Applications/App.app"
+          V=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")
+          B=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$APP/Info.plist")
+          (cd "$APP/.." && zip -qry "$RUNNER_TEMP/size.zip" App.app)
+          echo "::notice title=App built::Version $V build $B, $(du -sm "$APP" | cut -f1) MB on the phone, $(du -m "$RUNNER_TEMP/size.zip" | cut -f1) MB zipped"
+
+      - name: Open it in a simulated iPhone
+        if: github.ref != 'refs/heads/ios-release'
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0)).devices
+            console.log(Object.keys(d).filter(k => k.includes("iOS")).flatMap(k => d[k]).filter(x => x.name.startsWith("iPhone")).at(-1).udid)')
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Release-iphonesimulator/App.app"
+          xcrun simctl launch "$ID" com.hablabeat.app | tee "$RUNNER_TEMP/launch.txt"
+          PID=$(awk '{print $NF}' "$RUNNER_TEMP/launch.txt")
+          sleep 25
+          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/iphone.png"
+          ps -p "$PID" > /dev/null || { echo "::error::The app closed by itself after opening"; exit 1; }
+          echo "::notice title=App opened::Still running after 25 seconds on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')"
+      - uses: actions/upload-artifact@v7
+        if: github.ref != 'refs/heads/ios-release'
+        with:
+          name: iphone-screenshot
+          path: ${{ runner.temp }}/iphone.png
+
+      # The key is only available to this last step.
+      - name: Send to App Store Connect
+        if: github.ref == 'refs/heads/ios-release'
+        env:
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          set -o pipefail
+          for N in KEY_ID ISSUER_ID API_KEY; do
+            [ -n "${!N}" ] || { echo "::error::The repository secret APPLE_$N is missing"; exit 1; }
+          done
+          KEY="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$API_KEY" > "$KEY")
+          cat > "$RUNNER_TEMP/export.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>VWZGXYFHXF</string>
+            <key>manageAppVersionAndBuildNumber</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HablaBeat.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log" || {
+              grep -iE "error" "$RUNNER_TEMP/export.log" | sort -u | head -8 | sed 's/^/::error::/'; exit 1; }
+          echo "::notice title=Sent to Apple::It appears in TestFlight once Apple finishes processing it"
