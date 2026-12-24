@@ -1,0 +1,73 @@
+/* Landing page pieces that are awkward as utilities: the phone, the chunky
+   buttons, the sticky stage and motion. Everything else is Tailwind. */
+
+.page { --ink: #14123a; color: var(--ink); overflow-x: clip; }
+.page h1, .page h2, .page h3 { font-family: var(--font-fredoka), ui-rounded, sans-serif; font-weight: 700; line-height: 1.04; letter-spacing: -0.01em; text-wrap: balance; }
+.page a:focus-visible, .page button:focus-visible, .page [tabindex]:focus-visible { outline: 4px solid var(--focus, #14123a); outline-offset: 3px; }
+
+/* The game asks for portrait on short landscape screens. This page doesn't need it. */
+:global(body):has(.page)::after { display: none; }
+
+/* ── Buttons: a solid base that the face presses into ── */
+.btn {
+  --face: #fff; --base: #14123a; --text: #14123a;
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 56px; padding: 10px 26px; border-radius: 20px;
+  background: var(--face); color: var(--text); box-shadow: 0 6px 0 var(--base);
+  font-weight: 800; line-height: 1.15; cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+.btn:hover { filter: brightness(1.06); transform: translateY(-2px); box-shadow: 0 8px 0 var(--base); }
+.btn:active { transform: translateY(6px); box-shadow: 0 0 0 var(--base); }
+.soon, .soon:hover, .soon:active { cursor: default; filter: none; transform: none; box-shadow: 0 6px 0 var(--base); }
+.small { min-height: 44px; padding: 8px 18px; border-radius: 16px; box-shadow: 0 4px 0 var(--base); }
+
+/* ── Phone ── */
+.phone {
+  position: relative; width: var(--w, 280px); flex: none;
+  border-radius: calc(var(--w, 280px) * .16); padding: calc(var(--w, 280px) * .034);
+  background: #0b0a1c;
+  box-shadow: inset 0 0 0 2px #4b4a66, 0 30px 50px -18px rgb(10 8 40 / .55);
+}
+.screen { position: relative; overflow: hidden; border-radius: calc(var(--w, 280px) * .128); aspect-ratio: 390 / 884; background: #0b2a44; }
+.shot { position: absolute; inset: 0; padding-top: 10.2%; transition: opacity .45s ease, transform .45s cubic-bezier(.2, .9, .3, 1); }
+.shot img { display: block; width: 100%; height: auto; }
+.off { opacity: 0; transform: translateY(5%); }
+.island { position: absolute; z-index: 2; top: 1.4%; left: 50%; width: 29%; height: 3.3%; transform: translateX(-50%); border-radius: 99px; background: #0b0a1c; }
+
+/* ── Three beats: one sticky phone beside three color bands ── */
+.stage { display: none; }
+@media (min-width: 900px) {
+  .loop { display: grid; grid-template-columns: 1fr 1fr; }
+  .beat { grid-column: 1 / -1; min-height: 100vh; }
+  .stage { display: block; grid-column: 2; grid-row: 1 / span 3; z-index: 2; pointer-events: none; }
+  .stick { position: sticky; top: 0; height: 100vh; display: grid; place-items: center; --w: min(330px, 37vh); }
+  .inline { display: none; }
+}
+
+/* ── Hero lyric bubbles ── */
+.bubble { position: absolute; z-index: 3; padding: 8px 18px 10px; border-radius: 18px; font-weight: 800; color: #14123a; line-height: 1.15; box-shadow: 0 5px 0 rgb(10 8 40 / .35); }
+.bubble small { display: block; font-size: 13px; font-weight: 600; }
+
+/* ── Song strip ── */
+.strip { scrollbar-width: none; scroll-snap-type: x proximity; }
+.strip::-webkit-scrollbar { display: none; }
+
+/* ── Motion: only for people who haven't asked for less of it ── */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.page) { scroll-behavior: smooth; }
+  .bubble { animation: float 3.6s ease-in-out infinite alternate; }
+  .bubble:nth-of-type(2n) { animation-duration: 4.4s; animation-delay: -1.5s; }
+  .hop { animation: hop 1.1s cubic-bezier(.3, 0, .4, 1) infinite alternate; transform-origin: 50% 100%; }
+  .word { transition: color .12s, transform .12s; }
+  /* Scroll reveals in plain CSS. Browsers without support just show the content. */
+  @supports (animation-timeline: view()) {
+    .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 5% entry 65%; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page *, .page *::before { animation: none !important; transition: none !important; }
+}
+@keyframes float { from { translate: 0 -7px; } to { translate: 0 9px; } }
+@keyframes hop { from { transform: translateY(0) scaleY(.97); } to { transform: translateY(-9px) scaleY(1.02); } }
+@keyframes rise { from { opacity: 0; transform: translateY(44px); } to { opacity: 1; transform: none; } }

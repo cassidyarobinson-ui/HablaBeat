@@ -1,5 +1,5 @@
 import type React from "react"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Inter, Fredoka, Chango, Montserrat } from "next/font/google"
 import "./globals.css"
 
@@ -27,7 +27,14 @@ const montserrat = Montserrat({
   weight: ["400", "500", "600", "700", "800", "900"],
 })
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+}
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://hablabeat.com"),
   title: "HablaBeat",
   description: "Learn Spanish through song — pop bubbles, collect coins, and level up your vocabulary!",
   generator: "v0.app",
@@ -76,8 +83,6 @@ export default function RootLayout({
         <meta name="theme-color" content="#a855f7" />
         <link rel="apple-touch-icon" href="/images/hablabeat-logo.png" />
         <link rel="manifest" href="/manifest.json" />
-        {/* Prevent zoom on double-tap */}
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
       </head>
       <body className="font-sans" suppressHydrationWarning>{children}</body>
     </html>

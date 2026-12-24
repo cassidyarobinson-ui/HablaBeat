@@ -110,7 +110,7 @@ function ChallengeContent() {
           <p className="text-6xl mb-4">😕</p>
           <h1 className="text-2xl font-black text-white mb-2">Invalid Challenge Link</h1>
           <p className="text-white/50 mb-6">This link looks broken or expired.</p>
-          <a href="/" className="px-6 py-3 rounded-full font-black text-white transition-all active:scale-95"
+          <a href="/play" className="px-6 py-3 rounded-full font-black text-white transition-all active:scale-95"
             style={{ background: "#4a7cdb", boxShadow: "0 4px 16px rgba(74,124,219,0.4)", border: "1.5px solid rgba(255,255,255,0.3)" }}>
             Go to HablaBeat
           </a>
@@ -225,7 +225,7 @@ function ChallengeContent() {
             </button>
           </div>
 
-          <a href="/" className="text-white/30 text-sm hover:text-white/50 transition-colors">
+          <a href="/play" className="text-white/30 text-sm hover:text-white/50 transition-colors">
             Go to HablaBeat instead
           </a>
         </div>
@@ -401,7 +401,7 @@ function ChallengeContent() {
             📩 Send Result
           </button>
           <a
-            href="/"
+            href="/play"
             className="block w-full py-3 rounded-full font-bold text-white/60 text-sm transition-all active:scale-95"
             style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)" }}
           >

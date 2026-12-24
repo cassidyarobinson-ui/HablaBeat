@@ -80,7 +80,7 @@ export default function ChallengePage() {
         <p className="text-6xl mb-4">😕</p>
         <h1 className="text-2xl font-black text-white mb-2">Invalid Challenge Link</h1>
         <p className="text-white/50 mb-6">This link looks broken or expired.</p>
-        <a href="/" className="px-6 py-3 rounded-full font-black text-white" style={{ background: "#4a7cdb" }}>Go to HablaBeat</a>
+        <a href="/play" className="px-6 py-3 rounded-full font-black text-white" style={{ background: "#4a7cdb" }}>Go to HablaBeat</a>
       </div>
     </div>
   )
@@ -137,7 +137,7 @@ export default function ChallengePage() {
           <button onClick={() => { setStage("playing"); setLbPosted(false) }} className="w-full py-3.5 rounded-full font-black text-white text-lg active:scale-95" style={{ background: "linear-gradient(135deg, #5b9be6, #4a7cdb)" }}>
             🔁 Rematch!
           </button>
-          <a href="/" className="block w-full py-3 rounded-full font-bold text-white/60 text-sm" style={{ background: "rgba(255,255,255,0.08)" }}>
+          <a href="/play" className="block w-full py-3 rounded-full font-bold text-white/60 text-sm" style={{ background: "rgba(255,255,255,0.08)" }}>
             🏠 Go to HablaBeat
           </a>
         </div>

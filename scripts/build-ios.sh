@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 
 # Routes that can't be statically exported (server APIs, dynamic share targets, etc.)
 EXCLUDE_PATHS=(
+  "app/page.tsx"   # marketing landing page; replaced by the game below
   "app/api"
   "app/challenge/[id]"
 )
@@ -44,6 +45,9 @@ for ORIG in "${EXCLUDE_PATHS[@]}"; do
     echo "[build-ios] Moved $ORIG aside"
   fi
 done
+
+# The app opens straight into the game, so the game becomes the index page.
+cp app/play/page.tsx app/page.tsx
 
 echo "[build-ios] Running Next.js static export…"
 CAPACITOR_BUILD=true next build

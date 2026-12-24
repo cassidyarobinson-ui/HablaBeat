@@ -2,7 +2,7 @@
   "name": "HablaBeat",
   "short_name": "HablaBeat",
   "description": "Learn Spanish through song",
-  "start_url": "/",
+  "start_url": "/play",
   "display": "standalone",
   "background_color": "#a855f7",
   "theme_color": "#a855f7",
