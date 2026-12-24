@@ -48,3 +48,18 @@ export function Arrow({ dir, color, size = 44 }: { dir: keyof typeof TURN; color
     </svg>
   )
 }
+
+/** Logo and page links at the bottom of every marketing page. */
+export function SiteLinks() {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-6 font-bold">
+      <a href="/">
+        <img src="/landing/logo.webp" alt="HablaBeat home" width={520} height={130} loading="lazy" className="h-9 w-auto" />
+      </a>
+      <span className="flex gap-6">
+        <a href="/support" className="py-2 underline-offset-4 hover:underline">Support</a>
+        <a href="/privacy" className="py-2 underline-offset-4 hover:underline">Privacy</a>
+      </span>
+    </div>
+  )
+}

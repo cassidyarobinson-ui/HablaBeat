@@ -1,6 +1,6 @@
 import { APP_STORE_URL, QR_CODE_IMAGE, SCREENS } from "@/lib/landing/content"
 import BeatPreview from "./beat-preview"
-import { AppStoreButton, Arrow, Phone } from "./parts"
+import { AppStoreButton, Arrow, Phone, SiteLinks } from "./parts"
 import SongStrip from "./song-strip"
 import ThreeBeats from "./three-beats"
 import s from "./landing.module.css"
@@ -118,13 +118,7 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <div className={`${WRAP} mt-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t-4 border-[#14123a] py-6 font-bold`}>
-          <img src="/landing/logo.webp" alt="HablaBeat" width={520} height={130} loading="lazy" className="h-9 w-auto" />
-          <span className="flex gap-6">
-            <a href="/support" className="py-2 underline-offset-4 hover:underline">Support</a>
-            <a href="/privacy" className="py-2 underline-offset-4 hover:underline">Privacy</a>
-          </span>
-        </div>
+        <div className={`${WRAP} mt-20 border-t-4 border-[#14123a]`}><SiteLinks /></div>
       </footer>
     </div>
   )

@@ -71,3 +71,11 @@
 @keyframes float { from { translate: 0 -7px; } to { translate: 0 9px; } }
 @keyframes hop { from { transform: translateY(0) scaleY(.97); } to { transform: translateY(-9px) scaleY(1.02); } }
 @keyframes rise { from { opacity: 0; transform: translateY(44px); } to { opacity: 1; transform: none; } }
+
+/* ── Support and privacy text ── */
+.topic div a { color: #1464dc; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.topic div a:hover { text-decoration-thickness: 4px; }
+.topic ul { list-style: disc; padding-left: 1.25em; }
+.topic li + li { margin-top: .4em; }
+.topic li::marker { color: #ff6f61; }
+.topic strong { font-weight: 800; }
