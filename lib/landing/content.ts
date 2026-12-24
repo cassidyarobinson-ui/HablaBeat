@@ -3,14 +3,12 @@
  */
 
 // ── APP STORE LINK ─────────────────────────────────────────────────────────
-// Paste your listing URL, e.g. "https://apps.apple.com/us/app/hablabeat/id0000000000".
-// While this is empty, the buttons read "Coming soon" and aren't clickable.
-export const APP_STORE_URL = ""
+// If this is ever empty, the buttons read "Coming soon" and aren't clickable.
+export const APP_STORE_URL = "https://apps.apple.com/us/app/hablabeat/id6772297172"
 
 // ── QR CODE ────────────────────────────────────────────────────────────────
-// Save a QR image that points at the App Store link to public/landing/qr.png,
-// then set this to "/landing/qr.png". While empty, a placeholder box shows.
-export const QR_CODE_IMAGE = ""
+// Points at the App Store link above. If that link changes, replace this image too.
+export const QR_CODE_IMAGE = "/landing/qr.png"
 
 // ── APP SCREENSHOTS ────────────────────────────────────────────────────────
 // Portrait iPhone captures, 780 x 1688 (or the same shape), in public/landing.
