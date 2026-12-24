@@ -80,6 +80,26 @@ html, body {
   }
 }
 
+/* Full-screen views draw under the notch and home bar, and keep their own content clear of them. */
+.safe-screen {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.pt-safe { padding-top: calc(env(safe-area-inset-top) + 1rem) !important; }
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem) !important; }
+.pt-safe-top { padding-top: calc(env(safe-area-inset-top) + 0.75rem) !important; }
+.pb-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+/* A full-height view inside the page, which already leaves room for the notch. */
+.app-h { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+
+/* Reduce Motion: stop decoration. Falling words are the game itself and keep moving. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);

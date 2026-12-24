@@ -1,5 +1,7 @@
 # HablaBeat — App Store Ship Checklist (v2, code-reviewed 2026-05-20)
 
+> **Superseded.** The app is live. For current steps see `docs/IOS_RELEASE.md`. Item A below (microphone) no longer applies: the app does not use the microphone.
+
 Approach decision: **Stay hybrid (Capacitor).** A native rewrite is not worth it — see "Why hybrid" at the bottom. The Capacitor iOS project already exists at `ios/App/App.xcworkspace`.
 
 ---

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, Pause, Play, SkipBack, SkipForward } from "lucide-react"
 import { LYRIC_TRANSLATIONS } from "@/lib/lyric-translations"
+import { SongLoader, useSongAudio } from "./song-loader"
 
 // ─────────────────────────────────────────────
 // Country data — palette + flag colors per song
@@ -90,7 +91,6 @@ function getCountry(n: number): CountryData { return SONG_COUNTRY[n] ?? FALLBACK
 interface SingModeViewProps {
   song: { id: string; title: string; number: number; youtubeId?: string; sectionTitle?: string }
   lyricLines: { id: number; words: { id: number; text: string; timestamp: number; duration: number }[] }[]
-  audioUrl?: string
   onBack: () => void
   onNext?: () => void
   onPrev?: () => void
@@ -107,7 +107,7 @@ function formatTime(s: number) {
 }
 
 export default function SingModeView({
-  song, lyricLines, audioUrl,
+  song, lyricLines,
   onBack, onNext, onPrev,
 }: SingModeViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -121,6 +121,13 @@ export default function SingModeView({
   const wordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)  // direct audio playback — same as DDR game
   const progressBarRef = useRef<HTMLDivElement>(null)
+  const audioUrl = useSongAudio(song.number)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  // The parent passes a new onNext on every render; reading it through a ref
+  // keeps that from restarting the song.
+  const onNextRef = useRef(onNext)
+  onNextRef.current = onNext
 
   // Total song duration derived from the last lyric word's end time
   const totalDuration = useMemo(() => {
@@ -142,7 +149,7 @@ export default function SingModeView({
     bgImageRef.current = null
     const img = new Image()
     img.onload = () => { bgImageRef.current = img; setBgImageLoaded(true) }
-    img.src = `/images/backgrounds/song-${song.number}.jpg`
+    img.src = `/images/backgrounds/song-${song.number}.webp`
     return () => { bgImageRef.current = null }
   }, [song.number])
 
@@ -153,23 +160,32 @@ export default function SingModeView({
     setElapsedSecs(0)
     setActiveWordId(-1)
     setActiveLyricId(-1)
+    setFailed(false)
     if (!audioUrl) { audioRef.current = null; return }
     const audio = new Audio(audioUrl)
     audio.preload = "auto"
     audioRef.current = audio
     // Auto-advance to next song when audio ends
-    audio.addEventListener("ended", () => { if (onNext) setTimeout(onNext, 800) })
+    let nextTimer: ReturnType<typeof setTimeout> | undefined
+    audio.addEventListener("ended", () => { nextTimer = setTimeout(() => onNextRef.current?.(), 800) })
+    audio.addEventListener("error", () => { if (audioRef.current === audio) setFailed(true) })
+    audio.addEventListener("play", () => setIsPlaying(true))
+    audio.addEventListener("pause", () => { if (audioRef.current === audio) setIsPlaying(false) })
     // Try to play immediately, then retry on canplay in case buffering is needed
     audio.play().catch(() => {
       // Browser may have blocked autoplay — retry when buffered
       audio.addEventListener("canplay", () => { audio.play().catch(() => {}) }, { once: true })
     })
+    const onHide = () => { if (document.visibilityState === "hidden") audio.pause() }
+    document.addEventListener("visibilitychange", onHide)
     return () => {
+      clearTimeout(nextTimer)
+      document.removeEventListener("visibilitychange", onHide)
+      audioRef.current = null
       audio.pause()
       audio.src = ""
-      audioRef.current = null
     }
-  }, [audioUrl, song.number, onNext])
+  }, [audioUrl, song.number, attempt])
 
   // ── Word-level + Line-level karaoke sync — reads audio.currentTime directly (same as DDR game) ──
   useEffect(() => {
@@ -266,7 +282,7 @@ export default function SingModeView({
       if (animRef.current) cancelAnimationFrame(animRef.current)
       window.removeEventListener("resize", resize)
     }
-  }, [palette, bgImageLoaded, song.number])
+  }, [palette, bgImageLoaded, song.number, audioUrl, failed])
 
   // ── Seek: click anywhere on progress bar to jump to that position ──
   function handleSeek(e: React.MouseEvent<HTMLDivElement>) {
@@ -337,6 +353,10 @@ export default function SingModeView({
     )
   }
 
+  if (!audioUrl || failed) {
+    return <SongLoader song={song.number} title={song.title} error={failed} onRetry={() => setAttempt((n) => n + 1)} onBack={onBack} />
+  }
+
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col" style={{ touchAction: "none" }} onClick={togglePause}>
       {/* Full-screen canvas */}
@@ -354,7 +374,8 @@ export default function SingModeView({
         onClick={e => e.stopPropagation()}>
         <button
           onClick={onBack}
-          className="flex items-center justify-center w-9 h-9 rounded-full bg-black/40 text-white"
+          aria-label="Back to songs"
+          className="flex items-center justify-center w-11 h-11 rounded-full bg-black/40 text-white"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -378,7 +399,7 @@ export default function SingModeView({
         {/* Active line: Spanish (karaoke) + matching English translation directly below */}
         {activeLine && (
           <div className="flex flex-col items-center gap-0.5 w-full max-w-sm px-3 py-2 rounded-2xl"
-            style={{ background: "rgba(0,0,0,0.38)", backdropFilter: "blur(6px)" }}>
+            style={{ background: "rgba(0,0,0,0.62)" }}>
             <p className="text-center text-lg sm:text-xl leading-snug font-bold w-full" style={{ letterSpacing: "0.01em" }}>
               {renderLine(activeLine, true)}
             </p>
@@ -427,6 +448,7 @@ export default function SingModeView({
         <div className="flex items-center justify-between">
           <button
             onClick={onPrev}
+            aria-label="Previous song"
             disabled={!onPrev}
             className="flex items-center justify-center w-11 h-11 rounded-full bg-white/10 text-white disabled:opacity-30"
           >
@@ -436,6 +458,7 @@ export default function SingModeView({
           {/* Play / Pause button */}
           <button
             onClick={togglePause}
+            aria-label={isPlaying ? "Pause" : "Play"}
             className="flex items-center justify-center w-14 h-14 rounded-full bg-white/20 text-white"
           >
             {isPlaying
@@ -446,6 +469,7 @@ export default function SingModeView({
 
           <button
             onClick={onNext}
+            aria-label="Next song"
             disabled={!onNext}
             className="flex items-center justify-center w-11 h-11 rounded-full bg-white/10 text-white disabled:opacity-30"
           >

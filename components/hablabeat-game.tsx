@@ -1,5 +1,7 @@
 "use client"
 
+import { isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
+import { useComprehension } from "@/lib/songs/comprehension"
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import dynamic from "next/dynamic"
@@ -14,6 +16,8 @@ const DDRGame = dynamic(() => import("@/components/ddr-game"), { ssr: false })
 const VisualizerView = dynamic(() => import("@/components/visualizer-view"), { ssr: false })
 const SingModeView = dynamic(() => import("@/components/sing-mode-view"), { ssr: false })
 const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: false })
+const MyWordsView = dynamic(() => import("@/components/my-words-view"), { ssr: false })
+const AllSongsView = dynamic(() => import("@/components/all-songs-view"), { ssr: false })
 const LunaRunner = dynamic(() => import("@/components/luna-runner"), { ssr: false })
 import { getCountryTheme } from "@/lib/runner-themes"
 
@@ -111,1346 +115,6 @@ const SECTION_GRADIENTS: Record<string, string> = {
   "advanced":         "#f02060",
 }
 
-// ── RECALL BREAKS: mid-song vocabulary quizzes per song ──────────────────────
-const SONG_RECALL_BREAKS: Record<number, { timestamp: number; words: { spanish: string; english: string }[]; label: string }[]> = {
-  4: [
-    {
-      timestamp: 33.5,
-      label: "Body Parts",
-      words: [
-        { spanish: "cabeza",   english: "head"     },
-        { spanish: "pelo",     english: "hair"     },
-        { spanish: "cuello",   english: "neck"     },
-        { spanish: "garganta", english: "throat"   },
-        { spanish: "hombros",  english: "shoulders"},
-        { spanish: "brazos",   english: "arms"     },
-        { spanish: "codos",    english: "elbows"   },
-        { spanish: "dedos",    english: "fingers"  },
-        { spanish: "muñecas",  english: "wrists"   },
-        { spanish: "manos",    english: "hands"    },
-        { spanish: "espalda",  english: "back"     },
-        { spanish: "barriga",  english: "belly"    },
-        { spanish: "pierna",   english: "leg"      },
-        { spanish: "rodilla",  english: "knee"     },
-        { spanish: "pies",     english: "feet"     },
-      ],
-    },
-    {
-      timestamp: 53.7,
-      label: "Face Parts",
-      words: [
-        { spanish: "ojos",    english: "eyes"   },
-        { spanish: "nariz",   english: "nose"   },
-        { spanish: "labios",  english: "lips"   },
-        { spanish: "dientes", english: "teeth"  },
-        { spanish: "oreja",   english: "ear"    },
-        { spanish: "boca",    english: "mouth"  },
-        { spanish: "lengua",  english: "tongue" },
-        { spanish: "frente",  english: "forehead"},
-      ],
-    },
-  ],
-  5: [
-    {
-      timestamp: 19.5,
-      label: "Everyday Clothes",
-      words: [
-        { spanish: "camisa",    english: "shirt"   },
-        { spanish: "pantalón",  english: "pants"   },
-        { spanish: "zapatos",   english: "shoes"   },
-        { spanish: "cinturón",  english: "belt"    },
-        { spanish: "gorra",     english: "cap"     },
-        { spanish: "guantes",   english: "gloves"  },
-        { spanish: "calcetín",  english: "sock"    },
-        { spanish: "falda",     english: "skirt"   },
-        { spanish: "suéter",    english: "sweater" },
-        { spanish: "chaqueta",  english: "jacket"  },
-      ],
-    },
-    {
-      timestamp: 30.5,
-      label: "Weather & Special",
-      words: [
-        { spanish: "bufanda",   english: "scarf"   },
-        { spanish: "traje",     english: "suit"    },
-        { spanish: "vestido",   english: "dress"   },
-        { spanish: "pijama",    english: "pajamas" },
-        { spanish: "botas",     english: "boots"   },
-        { spanish: "sandalias", english: "sandals" },
-      ],
-    },
-  ],
-  6: [
-    {
-      timestamp: 20.0,
-      label: "Immediate Family",
-      words: [
-        { spanish: "papá",    english: "dad"     },
-        { spanish: "mamá",    english: "mom"     },
-        { spanish: "hermano", english: "brother" },
-        { spanish: "hermana", english: "sister"  },
-        { spanish: "tío",     english: "uncle"   },
-        { spanish: "tía",     english: "aunt"    },
-        { spanish: "abuela",  english: "grandma" },
-      ],
-    },
-    {
-      timestamp: 25.1,
-      label: "Extended Family",
-      words: [
-        { spanish: "abuelo",  english: "grandpa"   },
-        { spanish: "primo",   english: "cousin (m)"},
-        { spanish: "prima",   english: "cousin (f)"},
-        { spanish: "sobrino", english: "nephew"    },
-        { spanish: "sobrina", english: "niece"     },
-        { spanish: "mascota", english: "pet"       },
-      ],
-    },
-  ],
-  7: [
-    {
-      timestamp: 22.5,
-      label: "Jobs Part 1",
-      words: [
-        { spanish: "doctor",      english: "doctor"        },
-        { spanish: "bombero",     english: "firefighter"   },
-        { spanish: "panadero",    english: "baker"         },
-        { spanish: "maestra",     english: "teacher"       },
-        { spanish: "piloto",      english: "pilot"         },
-        { spanish: "carpintero",  english: "carpenter"     },
-        { spanish: "cantante",    english: "singer"        },
-        { spanish: "chef",        english: "chef"          },
-        { spanish: "jardinero",   english: "gardener"      },
-        { spanish: "dentista",    english: "dentist"       },
-        { spanish: "artista",     english: "artist"        },
-        { spanish: "ingeniero",   english: "engineer"      },
-      ],
-    },
-    {
-      timestamp: 33.2,
-      label: "Jobs Part 2",
-      words: [
-        { spanish: "policía",     english: "police officer"},
-        { spanish: "granjero",    english: "farmer"        },
-        { spanish: "pintor",      english: "painter"       },
-        { spanish: "actor",       english: "actor"         },
-        { spanish: "enfermera",   english: "nurse"         },
-        { spanish: "escritor",    english: "writer"        },
-        { spanish: "veterinario", english: "veterinarian"  },
-        { spanish: "conductor",   english: "driver"        },
-        { spanish: "arquitecto",  english: "architect"     },
-        { spanish: "traductor",   english: "translator"    },
-      ],
-    },
-  ],
-  8: [
-    {
-      timestamp: 23.5,
-      label: "Vowel Animals",
-      words: [
-        { spanish: "araña",     english: "spider"   },
-        { spanish: "elefante",  english: "elephant" },
-        { spanish: "iguana",    english: "iguana"   },
-        { spanish: "oso",       english: "bear"     },
-        { spanish: "unicornio", english: "unicorn"  },
-      ],
-    },
-    {
-      timestamp: 85.0,
-      label: "Consonant Animals",
-      words: [
-        { spanish: "búho",        english: "owl"      },
-        { spanish: "conejo",      english: "rabbit"   },
-        { spanish: "chivo",       english: "goat"     },
-        { spanish: "delfín",      english: "dolphin"  },
-        { spanish: "flamenco",    english: "flamingo" },
-        { spanish: "gato",        english: "cat"      },
-        { spanish: "hipopótamo",  english: "hippo"    },
-        { spanish: "jirafa",      english: "giraffe"  },
-        { spanish: "koala",       english: "koala"    },
-        { spanish: "león",        english: "lion"     },
-      ],
-    },
-  ],
-  9: [
-    {
-      timestamp: 20.0,
-      label: "House Pets",
-      words: [
-        { spanish: "perro",  english: "dog"    },
-        { spanish: "gato",   english: "cat"    },
-        { spanish: "conejo", english: "rabbit" },
-        { spanish: "pato",   english: "duck"   },
-      ],
-    },
-    {
-      timestamp: 52.8,
-      label: "Farm Animals",
-      words: [
-        { spanish: "vaca",    english: "cow"    },
-        { spanish: "oveja",   english: "sheep"  },
-        { spanish: "gallina", english: "hen"    },
-        { spanish: "caballo", english: "horse"  },
-        { spanish: "cabra",   english: "goat"   },
-        { spanish: "tortuga", english: "turtle" },
-      ],
-    },
-  ],
-  10: [
-    {
-      timestamp: 34.5,
-      label: "Water Animals",
-      words: [
-        { spanish: "pez",      english: "fish"   },
-        { spanish: "tortuga",  english: "turtle" },
-        { spanish: "rana",     english: "frog"   },
-        { spanish: "cangrejo", english: "crab"   },
-      ],
-    },
-    {
-      timestamp: 46.8,
-      label: "Sky Animals",
-      words: [
-        { spanish: "pájaro",  english: "bird"        },
-        { spanish: "águila",  english: "eagle"       },
-        { spanish: "abeja",   english: "bee"         },
-        { spanish: "colibrí", english: "hummingbird" },
-      ],
-    },
-    {
-      timestamp: 66.0,
-      label: "Forest Animals",
-      words: [
-        { spanish: "oso",      english: "bear"      },
-        { spanish: "zorro",    english: "fox"       },
-        { spanish: "ardilla",  english: "squirrel"  },
-        { spanish: "araña",    english: "spider"    },
-        { spanish: "ciempiés", english: "centipede" },
-      ],
-    },
-  ],
-  11: [
-    {
-      timestamp: 24.6,
-      label: "Living & Kitchen",
-      words: [
-        { spanish: "sillón",   english: "couch"       },
-        { spanish: "mesa",     english: "table"       },
-        { spanish: "taza",     english: "cup"         },
-        { spanish: "sartén",   english: "frying pan"  },
-        { spanish: "vitrina",  english: "cabinet"     },
-        { spanish: "plato",    english: "plate"       },
-        { spanish: "hornilla", english: "stove"       },
-      ],
-    },
-    {
-      timestamp: 44.8,
-      label: "Bathroom & Bedroom",
-      words: [
-        { spanish: "jabón",     english: "soap"   },
-        { spanish: "toalla",    english: "towel"  },
-        { spanish: "lavamanos", english: "sink"   },
-        { spanish: "cama",      english: "bed"    },
-        { spanish: "marco",     english: "frame"  },
-        { spanish: "lámpara",   english: "lamp"   },
-        { spanish: "zapato",    english: "shoe"   },
-      ],
-    },
-  ],
-  12: [
-    {
-      timestamp: 19.0,
-      label: "Places Pt 1",
-      words: [
-        { spanish: "baño",        english: "bathroom" },
-        { spanish: "escuela",     english: "school"   },
-        { spanish: "biblioteca",  english: "library"  },
-        { spanish: "playa",       english: "beach"    },
-        { spanish: "parque",      english: "park"     },
-      ],
-    },
-    {
-      timestamp: 31.8,
-      label: "Places Pt 2",
-      words: [
-        { spanish: "tienda",     english: "store"   },
-        { spanish: "hospital",   english: "hospital"},
-        { spanish: "panadería",  english: "bakery"  },
-        { spanish: "casa",       english: "house"   },
-        { spanish: "cine",       english: "cinema"  },
-      ],
-    },
-  ],
-  13: [
-    {
-      timestamp: 26.3,
-      label: "Directions Pt 1",
-      words: [
-        { spanish: "izquierda", english: "left"  },
-        { spanish: "derecha",   english: "right" },
-        { spanish: "arriba",    english: "up"    },
-        { spanish: "abajo",     english: "down"  },
-      ],
-    },
-    {
-      timestamp: 35.95,
-      label: "Directions Pt 2",
-      words: [
-        { spanish: "delante", english: "in front" },
-        { spanish: "detrás",  english: "behind"   },
-        { spanish: "cerca",   english: "close"    },
-        { spanish: "lejos",   english: "far"      },
-      ],
-    },
-  ],
-  14: [
-    {
-      timestamp: 21.5,
-      label: "Numbers 1–10",
-      words: [
-        { spanish: "uno",    english: "one"   },
-        { spanish: "dos",    english: "two"   },
-        { spanish: "tres",   english: "three" },
-        { spanish: "cuatro", english: "four"  },
-        { spanish: "cinco",  english: "five"  },
-        { spanish: "seis",   english: "six"   },
-        { spanish: "siete",  english: "seven" },
-        { spanish: "ocho",   english: "eight" },
-        { spanish: "nueve",  english: "nine"  },
-        { spanish: "diez",   english: "ten"   },
-      ],
-    },
-    {
-      timestamp: 48.2,
-      label: "Numbers 11–20",
-      words: [
-        { spanish: "once",        english: "eleven"    },
-        { spanish: "doce",        english: "twelve"    },
-        { spanish: "trece",       english: "thirteen"  },
-        { spanish: "catorce",     english: "fourteen"  },
-        { spanish: "quince",      english: "fifteen"   },
-        { spanish: "dieciséis",   english: "sixteen"   },
-        { spanish: "diecisiete",  english: "seventeen" },
-        { spanish: "dieciocho",   english: "eighteen"  },
-        { spanish: "diecinueve",  english: "nineteen"  },
-        { spanish: "veinte",      english: "twenty"    },
-      ],
-    },
-  ],
-  15: [
-    {
-      timestamp: 21.0,
-      label: "Tens 10–50",
-      words: [
-        { spanish: "diez",       english: "ten"    },
-        { spanish: "veinte",     english: "twenty" },
-        { spanish: "treinta",    english: "thirty" },
-        { spanish: "cuarenta",   english: "forty"  },
-        { spanish: "cincuenta",  english: "fifty"  },
-      ],
-    },
-    {
-      timestamp: 46.5,
-      label: "Tens 60–100",
-      words: [
-        { spanish: "sesenta",  english: "sixty"   },
-        { spanish: "setenta",  english: "seventy" },
-        { spanish: "ochenta",  english: "eighty"  },
-        { spanish: "noventa",  english: "ninety"  },
-        { spanish: "cien",     english: "one hundred" },
-      ],
-    },
-  ],
-  17: [
-    {
-      timestamp: 34.7,
-      label: "Time on the Hour",
-      words: [
-        { spanish: "la una",    english: "1 o'clock" },
-        { spanish: "las dos",   english: "2 o'clock" },
-        { spanish: "las tres",  english: "3 o'clock" },
-        { spanish: "las cuatro",english: "4 o'clock" },
-        { spanish: "las cinco", english: "5 o'clock" },
-      ],
-    },
-    {
-      timestamp: 58.6,
-      label: "Time Qualifiers",
-      words: [
-        { spanish: "y cuarto",     english: "quarter past" },
-        { spanish: "y media",      english: "half past"    },
-        { spanish: "en punto",     english: "on the dot"   },
-        { spanish: "menos cuarto", english: "quarter to"   },
-      ],
-    },
-  ],
-  18: [
-    {
-      timestamp: 14.0,
-      label: "Primary Colors",
-      words: [
-        { spanish: "rojo",     english: "red"    },
-        { spanish: "naranja",  english: "orange" },
-        { spanish: "amarillo", english: "yellow" },
-        { spanish: "verde",    english: "green"  },
-        { spanish: "azul",     english: "blue"   },
-      ],
-    },
-    {
-      timestamp: 28.5,
-      label: "More Colors",
-      words: [
-        { spanish: "morado", english: "purple" },
-        { spanish: "blanco", english: "white"  },
-        { spanish: "negro",  english: "black"  },
-        { spanish: "gris",   english: "gray"   },
-      ],
-    },
-  ],
-  19: [
-    {
-      timestamp: 30.8,
-      label: "Feelings Pt 1",
-      words: [
-        { spanish: "feliz",   english: "happy" },
-        { spanish: "triste",  english: "sad"   },
-        { spanish: "enojado", english: "angry" },
-        { spanish: "cansado", english: "tired" },
-      ],
-    },
-    {
-      timestamp: 41.0,
-      label: "Feelings Pt 2",
-      words: [
-        { spanish: "sorprendido", english: "surprised" },
-        { spanish: "aburrido",    english: "bored"     },
-        { spanish: "contento",    english: "content"   },
-        { spanish: "nervioso",    english: "nervous"   },
-      ],
-    },
-  ],
-  20: [
-    {
-      timestamp: 24.5,
-      label: "Body Needs Pt 1",
-      words: [
-        { spanish: "sed",    english: "thirst" },
-        { spanish: "hambre", english: "hunger" },
-        { spanish: "frío",   english: "cold"   },
-        { spanish: "calor",  english: "heat"   },
-      ],
-    },
-    {
-      timestamp: 51.0,
-      label: "Body Needs Pt 2",
-      words: [
-        { spanish: "sueño", english: "sleepy" },
-        { spanish: "miedo", english: "fear"   },
-        { spanish: "tos",   english: "cough"  },
-        { spanish: "prisa", english: "hurry"  },
-      ],
-    },
-  ],
-  21: [
-    {
-      timestamp: 44.4,
-      label: "Red/Orange Fruits",
-      words: [
-        { spanish: "manzana",  english: "apple"     },
-        { spanish: "frutilla", english: "strawberry"},
-        { spanish: "naranja",  english: "orange"    },
-        { spanish: "papaya",   english: "papaya"    },
-        { spanish: "sandía",   english: "watermelon"},
-        { spanish: "durazno",  english: "peach"     },
-      ],
-    },
-    {
-      timestamp: 65.3,
-      label: "Yellow/Green Fruits",
-      words: [
-        { spanish: "banana",    english: "banana"     },
-        { spanish: "melón",     english: "melon"      },
-        { spanish: "piña",      english: "pineapple"  },
-        { spanish: "pera",      english: "pear"       },
-        { spanish: "guayaba",   english: "guava"      },
-        { spanish: "uva verde", english: "green grape"},
-      ],
-    },
-    {
-      timestamp: 98.8,
-      label: "Blue/Purple Fruits",
-      words: [
-        { spanish: "ciruela",     english: "plum"        },
-        { spanish: "uva morada",  english: "purple grape"},
-        { spanish: "mora azul",   english: "blueberry"   },
-        { spanish: "arándano",    english: "cranberry"   },
-        { spanish: "higo",        english: "fig"         },
-        { spanish: "tamarindo",   english: "tamarind"    },
-      ],
-    },
-  ],
-  22: [
-    {
-      timestamp: 54.8,
-      label: "Veggies Pt 1",
-      words: [
-        { spanish: "tomate",    english: "tomato"     },
-        { spanish: "pimiento",  english: "bell pepper"},
-        { spanish: "zanahoria", english: "carrot"     },
-        { spanish: "maíz",      english: "corn"       },
-        { spanish: "papa",      english: "potato"     },
-        { spanish: "lechuga",   english: "lettuce"    },
-      ],
-    },
-    {
-      timestamp: 78.8,
-      label: "Veggies Pt 2",
-      words: [
-        { spanish: "berenjena", english: "eggplant"    },
-        { spanish: "cebolla",   english: "onion"       },
-        { spanish: "acelga",    english: "swiss chard" },
-      ],
-    },
-  ],
-  23: [
-    {
-      timestamp: 12.5,
-      label: "Breakfast",
-      words: [
-        { spanish: "leche", english: "milk"  },
-        { spanish: "pan",   english: "bread" },
-        { spanish: "fruta", english: "fruit" },
-        { spanish: "huevo", english: "egg"   },
-      ],
-    },
-    {
-      timestamp: 19.0,
-      label: "Lunch",
-      words: [
-        { spanish: "sopa",     english: "soup"   },
-        { spanish: "arroz",    english: "rice"   },
-        { spanish: "pollo",    english: "chicken"},
-        { spanish: "ensalada", english: "salad"  },
-      ],
-    },
-    {
-      timestamp: 28.8,
-      label: "Dinner",
-      words: [
-        { spanish: "pasta",    english: "pasta"    },
-        { spanish: "pescado",  english: "fish"     },
-        { spanish: "verdura",  english: "vegetable"},
-        { spanish: "avena",    english: "oatmeal"  },
-      ],
-    },
-  ],
-  24: [
-    {
-      timestamp: 17.5,
-      label: "Utensils",
-      words: [
-        { spanish: "tenedor",  english: "fork"  },
-        { spanish: "cuchillo", english: "knife" },
-        { spanish: "plato",    english: "plate" },
-      ],
-    },
-    {
-      timestamp: 29.0,
-      label: "Manners & More",
-      words: [
-        { spanish: "cuchara",    english: "spoon"     },
-        { spanish: "servilleta", english: "napkin"    },
-        { spanish: "gracias",    english: "thank you" },
-        { spanish: "por favor",  english: "please"    },
-      ],
-    },
-  ],
-  25: [
-    {
-      timestamp: 44.0,
-      label: "AR Verbs Pt 1",
-      words: [
-        { spanish: "hablo",    english: "I speak"      },
-        { spanish: "hablas",   english: "you speak"    },
-        { spanish: "habla",    english: "he/she speaks"},
-        { spanish: "hablamos", english: "we speak"     },
-        { spanish: "hablan",   english: "they speak"   },
-        { spanish: "bailo",    english: "I dance"      },
-        { spanish: "canto",    english: "I sing"       },
-      ],
-    },
-    {
-      timestamp: 104.0,
-      label: "AR Verbs Pt 2",
-      words: [
-        { spanish: "estudio", english: "I study" },
-        { spanish: "juego",   english: "I play"  },
-        { spanish: "trabajo", english: "I work"  },
-        { spanish: "nado",    english: "I swim"  },
-        { spanish: "dibujo",  english: "I draw"  },
-        { spanish: "ayudo",   english: "I help"  },
-      ],
-    },
-  ],
-  26: [
-    {
-      timestamp: 16.0,
-      label: "Gustar Conjugations",
-      words: [
-        { spanish: "me gusta",  english: "I like"        },
-        { spanish: "te gusta",  english: "you like"      },
-        { spanish: "le gusta",  english: "he/she likes"  },
-        { spanish: "nos gusta", english: "we like"       },
-        { spanish: "les gusta", english: "they like"     },
-      ],
-    },
-    {
-      timestamp: 56.0,
-      label: "Gustar Activities",
-      words: [
-        { spanish: "me gusta cantar",  english: "I like to sing"        },
-        { spanish: "le gusta bailar",  english: "he/she likes to dance" },
-        { spanish: "nos gusta comer",  english: "we like to eat"        },
-        { spanish: "les gusta correr", english: "they like to run"      },
-      ],
-    },
-  ],
-  27: [
-    {
-      timestamp: 29.5,
-      label: "Estar Conjugations",
-      words: [
-        { spanish: "estoy",   english: "I am"        },
-        { spanish: "estás",   english: "you are"     },
-        { spanish: "está",    english: "he/she is"   },
-        { spanish: "estamos", english: "we are"      },
-        { spanish: "están",   english: "they are"    },
-      ],
-    },
-    {
-      timestamp: 65.5,
-      label: "Estar Adjectives",
-      words: [
-        { spanish: "feliz",     english: "happy"   },
-        { spanish: "enfermo",   english: "sick"    },
-        { spanish: "nerviosa",  english: "nervous" },
-        { spanish: "contentos", english: "happy"   },
-        { spanish: "aburridos", english: "bored"   },
-        { spanish: "cansados",  english: "tired"   },
-      ],
-    },
-  ],
-  28: [
-    {
-      timestamp: 41.5,
-      label: "Beber & Comer",
-      words: [
-        { spanish: "bebo",  english: "I drink"        },
-        { spanish: "bebes", english: "you drink"      },
-        { spanish: "bebe",  english: "he/she drinks"  },
-        { spanish: "como",  english: "I eat"          },
-        { spanish: "comes", english: "you eat"        },
-        { spanish: "come",  english: "he/she eats"    },
-      ],
-    },
-    {
-      timestamp: 78.5,
-      label: "Aprender & Correr",
-      words: [
-        { spanish: "aprendo",   english: "I learn"      },
-        { spanish: "aprendes",  english: "you learn"    },
-        { spanish: "corro",     english: "I run"        },
-        { spanish: "corres",    english: "you run"      },
-        { spanish: "corremos",  english: "we run"       },
-      ],
-    },
-  ],
-  29: [
-    {
-      timestamp: 23.0,
-      label: "Tener Que",
-      words: [
-        { spanish: "tengo que",   english: "I have to"        },
-        { spanish: "tienes que",  english: "you have to"      },
-        { spanish: "tiene que",   english: "he/she has to"    },
-        { spanish: "tenemos que", english: "we have to"       },
-        { spanish: "tienen que",  english: "they have to"     },
-      ],
-    },
-    {
-      timestamp: 41.0,
-      label: "Action Verbs",
-      words: [
-        { spanish: "leer",     english: "to read"   },
-        { spanish: "saltar",   english: "to jump"   },
-        { spanish: "pensar",   english: "to think"  },
-        { spanish: "ayudar",   english: "to help"   },
-        { spanish: "escuchar", english: "to listen" },
-      ],
-    },
-  ],
-  30: [
-    {
-      timestamp: 25.5,
-      label: "Ser Conjugations",
-      words: [
-        { spanish: "soy",   english: "I am"        },
-        { spanish: "eres",  english: "you are"     },
-        { spanish: "es",    english: "he/she is"   },
-        { spanish: "somos", english: "we are"      },
-        { spanish: "son",   english: "they are"    },
-      ],
-    },
-    {
-      timestamp: 65.0,
-      label: "Identity Words",
-      words: [
-        { spanish: "niño",        english: "boy"        },
-        { spanish: "estudiante",  english: "student"    },
-        { spanish: "cocinero",    english: "cook"       },
-        { spanish: "divertida",   english: "fun"        },
-        { spanish: "de España",   english: "from Spain" },
-      ],
-    },
-  ],
-  31: [
-    {
-      timestamp: 39.5,
-      label: "Vivir, Escribir, Abrir",
-      words: [
-        { spanish: "vivo",     english: "I live"   },
-        { spanish: "vives",    english: "you live" },
-        { spanish: "escribo",  english: "I write"  },
-        { spanish: "escribes", english: "you write"},
-        { spanish: "abro",     english: "I open"   },
-        { spanish: "abres",    english: "you open" },
-      ],
-    },
-    {
-      timestamp: 66.5,
-      label: "Asistir & Decidir",
-      words: [
-        { spanish: "asisto",    english: "I attend"  },
-        { spanish: "asistes",   english: "you attend"},
-        { spanish: "decido",    english: "I decide"  },
-        { spanish: "decides",   english: "you decide"},
-        { spanish: "decidimos", english: "we decide" },
-      ],
-    },
-  ],
-  32: [
-    {
-      timestamp: 50.5,
-      label: "Ir Conjugations",
-      words: [
-        { spanish: "voy",   english: "I go"         },
-        { spanish: "vas",   english: "you go"       },
-        { spanish: "va",    english: "he/she goes"  },
-        { spanish: "vamos", english: "we go"        },
-        { spanish: "van",   english: "they go"      },
-      ],
-    },
-    {
-      timestamp: 77.5,
-      label: "Places Pt 1",
-      words: [
-        { spanish: "parque",   english: "park"       },
-        { spanish: "baño",     english: "bathroom"   },
-        { spanish: "escuela",  english: "school"     },
-        { spanish: "cuarto",   english: "room"       },
-        { spanish: "cine",     english: "cinema"     },
-        { spanish: "mercado",  english: "market"     },
-      ],
-    },
-    {
-      timestamp: 122.5,
-      label: "Places Pt 2",
-      words: [
-        { spanish: "playa",         english: "beach"        },
-        { spanish: "restaurante",   english: "restaurant"   },
-        { spanish: "biblioteca",    english: "library"      },
-        { spanish: "fiesta",        english: "party"        },
-        { spanish: "supermercado",  english: "supermarket"  },
-        { spanish: "gimnasio",      english: "gym"          },
-        { spanish: "hospital",      english: "hospital"     },
-      ],
-    },
-  ],
-  33: [
-    {
-      timestamp: 27.5,
-      label: "Decir Conjugations",
-      words: [
-        { spanish: "digo",    english: "I say"        },
-        { spanish: "dices",   english: "you say"      },
-        { spanish: "dice",    english: "he/she says"  },
-        { spanish: "decimos", english: "we say"       },
-        { spanish: "dicen",   english: "they say"     },
-      ],
-    },
-    {
-      timestamp: 54.5,
-      label: "What People Say",
-      words: [
-        { spanish: "hola",         english: "hello"          },
-        { spanish: "gracias",      english: "thank you"      },
-        { spanish: "buenos días",  english: "good morning"   },
-        { spanish: "aquí",         english: "here"           },
-        { spanish: "alegría",      english: "joy"            },
-      ],
-    },
-  ],
-  34: [
-    {
-      timestamp: 39.0,
-      label: "Time Markers",
-      words: [
-        { spanish: "ayer",        english: "yesterday"     },
-        { spanish: "anoche",      english: "last night"    },
-        { spanish: "una vez",     english: "one time"      },
-        { spanish: "de repente",  english: "suddenly"      },
-        { spanish: "hace tiempo", english: "a while ago"   },
-      ],
-    },
-    {
-      timestamp: 57.0,
-      label: "Pretérito Examples",
-      words: [
-        { spanish: "hablé",     english: "I spoke"   },
-        { spanish: "comiste",   english: "you ate"   },
-        { spanish: "corrió",    english: "he ran"    },
-        { spanish: "escribió",  english: "she wrote" },
-        { spanish: "bailamos",  english: "we danced" },
-        { spanish: "vivieron",  english: "they lived"},
-      ],
-    },
-    {
-      timestamp: 130.5,
-      label: "Concept Review",
-      words: [
-        { spanish: "pretérito", english: "preterite" },
-        { spanish: "pasado",    english: "past"      },
-        { spanish: "terminó",   english: "ended"     },
-        { spanish: "acción",    english: "action"    },
-        { spanish: "fin",       english: "end"       },
-      ],
-    },
-  ],
-  35: [
-    {
-      timestamp: 31.4,
-      label: "Hablar Past",
-      words: [
-        { spanish: "hablé",     english: "I spoke"        },
-        { spanish: "hablaste",  english: "you spoke"      },
-        { spanish: "habló",     english: "he/she spoke"   },
-        { spanish: "hablamos",  english: "we spoke"       },
-        { spanish: "hablaron",  english: "they spoke"     },
-      ],
-    },
-    {
-      timestamp: 70.0,
-      label: "Caminar Past",
-      words: [
-        { spanish: "caminé",     english: "I walked"      },
-        { spanish: "caminaste",  english: "you walked"    },
-        { spanish: "caminó",     english: "she walked"    },
-        { spanish: "caminamos",  english: "we walked"     },
-        { spanish: "caminaron",  english: "they walked"   },
-      ],
-    },
-    {
-      timestamp: 89.7,
-      label: "Cocinar Past",
-      words: [
-        { spanish: "cociné",     english: "I cooked"      },
-        { spanish: "cocinaste",  english: "you cooked"    },
-        { spanish: "cocinó",     english: "he cooked"     },
-        { spanish: "cocinamos",  english: "we cooked"     },
-        { spanish: "cocinaron",  english: "they cooked"   },
-      ],
-    },
-  ],
-  36: [
-    {
-      timestamp: 56.2,
-      label: "Comer Past",
-      words: [
-        { spanish: "comí",     english: "I ate"        },
-        { spanish: "comiste",  english: "you ate"      },
-        { spanish: "comió",    english: "he/she ate"   },
-        { spanish: "comimos",  english: "we ate"       },
-        { spanish: "comieron", english: "they ate"     },
-      ],
-    },
-    {
-      timestamp: 102.0,
-      label: "Beber Past",
-      words: [
-        { spanish: "bebí",     english: "I drank"      },
-        { spanish: "bebiste",  english: "you drank"    },
-        { spanish: "bebió",    english: "he/she drank" },
-        { spanish: "bebimos",  english: "we drank"     },
-        { spanish: "bebieron", english: "they drank"   },
-      ],
-    },
-    {
-      timestamp: 171.0,
-      label: "Escribir & Vivir Past",
-      words: [
-        { spanish: "escribí",     english: "I wrote"     },
-        { spanish: "escribiste",  english: "you wrote"   },
-        { spanish: "viví",        english: "I lived"     },
-        { spanish: "viviste",     english: "you lived"   },
-        { spanish: "vivieron",    english: "they lived"  },
-      ],
-    },
-  ],
-  37: [
-    {
-      timestamp: 53.3,
-      label: "Irregular Stems Pt 1",
-      words: [
-        { spanish: "estuv-",  english: "estar stem"  },
-        { spanish: "pud-",    english: "poder stem"  },
-        { spanish: "pus-",    english: "poner stem"  },
-        { spanish: "sup-",    english: "saber stem"  },
-        { spanish: "tuv-",    english: "tener stem"  },
-      ],
-    },
-    {
-      timestamp: 99.0,
-      label: "Irregular Stems Pt 2",
-      words: [
-        { spanish: "vin-",     english: "venir stem"    },
-        { spanish: "quis-",    english: "querer stem"   },
-        { spanish: "hic-",     english: "hacer stem"    },
-        { spanish: "dij-",     english: "decir stem"    },
-        { spanish: "traj-",    english: "traer stem"    },
-        { spanish: "conduj-",  english: "conducir stem" },
-      ],
-    },
-    {
-      timestamp: 137.9,
-      label: "Verbs Review",
-      words: [
-        { spanish: "estar", english: "to be"   },
-        { spanish: "poder", english: "can"     },
-        { spanish: "poner", english: "to put"  },
-        { spanish: "saber", english: "to know" },
-        { spanish: "tener", english: "to have" },
-      ],
-    },
-  ],
-  38: [
-    {
-      timestamp: 41.0,
-      label: "AR Imperfect Endings",
-      words: [
-        { spanish: "-aba",    english: "I/he was -ing"   },
-        { spanish: "-abas",   english: "you were -ing"   },
-        { spanish: "-ábamos", english: "we were -ing"    },
-        { spanish: "-aban",   english: "they were -ing"  },
-        { spanish: "jugar",   english: "to play"         },
-        { spanish: "caminar", english: "to walk"         },
-      ],
-    },
-    {
-      timestamp: 87.5,
-      label: "ER/IR Imperfect Endings",
-      words: [
-        { spanish: "-ía",     english: "I/he was -ing"  },
-        { spanish: "-ías",    english: "you were -ing"  },
-        { spanish: "-íamos",  english: "we were -ing"   },
-        { spanish: "-ían",    english: "they were -ing" },
-        { spanish: "comer",   english: "to eat"         },
-        { spanish: "vivir",   english: "to live"        },
-      ],
-    },
-  ],
-  39: [
-    {
-      timestamp: 27.5,
-      label: "Ser Imperfect",
-      words: [
-        { spanish: "era",     english: "I/he was"   },
-        { spanish: "eras",    english: "you were"   },
-        { spanish: "éramos",  english: "we were"    },
-        { spanish: "eran",    english: "they were"  },
-      ],
-    },
-    {
-      timestamp: 67.6,
-      label: "Ir Imperfect",
-      words: [
-        { spanish: "iba",     english: "I/he went"  },
-        { spanish: "ibas",    english: "you went"   },
-        { spanish: "íbamos",  english: "we went"    },
-        { spanish: "iban",    english: "they went"  },
-      ],
-    },
-    {
-      timestamp: 96.7,
-      label: "Ver Imperfect",
-      words: [
-        { spanish: "veía",    english: "I/he saw"   },
-        { spanish: "veías",   english: "you saw"    },
-        { spanish: "veíamos", english: "we saw"     },
-        { spanish: "veían",   english: "they saw"   },
-      ],
-    },
-  ],
-  40: [
-    {
-      timestamp: 38.7,
-      label: "Imperfect Markers",
-      words: [
-        { spanish: "era",     english: "I was"            },
-        { spanish: "jugaba",  english: "I used to play"   },
-        { spanish: "decía",   english: "I used to say"    },
-        { spanish: "hacía",   english: "I used to do"     },
-        { spanish: "sentía",  english: "I felt"           },
-      ],
-    },
-    {
-      timestamp: 87.0,
-      label: "Preterite Markers",
-      words: [
-        { spanish: "jugué",    english: "I played"     },
-        { spanish: "fui",      english: "I went"       },
-        { spanish: "terminé",  english: "I ended"      },
-        { spanish: "divertí",  english: "I had fun"    },
-        { spanish: "ayer",     english: "yesterday"    },
-      ],
-    },
-    {
-      timestamp: 124.0,
-      label: "Contrast",
-      words: [
-        { spanish: "imperfecto", english: "imperfect" },
-        { spanish: "pretérito",  english: "preterite" },
-        { spanish: "pasado",     english: "past"      },
-        { spanish: "final",      english: "end"       },
-        { spanish: "terminó",    english: "ended"     },
-      ],
-    },
-  ],
-  41: [
-    {
-      timestamp: 33.5,
-      label: "Future Endings",
-      words: [
-        { spanish: "cantaré", english: "I will sing" },
-        { spanish: "comeré",  english: "I will eat"  },
-        { spanish: "viviré",  english: "I will live" },
-        { spanish: "futuro",  english: "future"      },
-      ],
-    },
-    {
-      timestamp: 68.0,
-      label: "Cantar Future",
-      words: [
-        { spanish: "cantaré",     english: "I will sing"      },
-        { spanish: "cantarás",    english: "you will sing"    },
-        { spanish: "cantará",     english: "he/she will sing" },
-        { spanish: "cantaremos",  english: "we will sing"     },
-        { spanish: "cantarán",    english: "they will sing"   },
-      ],
-    },
-    {
-      timestamp: 96.0,
-      label: "Comer & Vivir Future",
-      words: [
-        { spanish: "comeré",   english: "I will eat"     },
-        { spanish: "comerás",  english: "you will eat"   },
-        { spanish: "viviré",   english: "I will live"    },
-        { spanish: "vivirás",  english: "you will live"  },
-        { spanish: "vivirán",  english: "they will live" },
-      ],
-    },
-  ],
-  42: [
-    {
-      timestamp: 45.0,
-      label: "Tener & Poner Future",
-      words: [
-        { spanish: "tendré",  english: "I will have"   },
-        { spanish: "tendrás", english: "you will have" },
-        { spanish: "tendrán", english: "they will have"},
-        { spanish: "pondré",  english: "I will put"    },
-        { spanish: "pondrás", english: "you will put"  },
-      ],
-    },
-    {
-      timestamp: 81.5,
-      label: "Salir, Venir, Querer",
-      words: [
-        { spanish: "saldré",  english: "I will leave"  },
-        { spanish: "vendré",  english: "I will come"   },
-        { spanish: "vendrás", english: "you will come" },
-        { spanish: "querré",  english: "I will want"   },
-        { spanish: "querrán", english: "they will want"},
-      ],
-    },
-    {
-      timestamp: 120.0,
-      label: "Decir & Hacer Future",
-      words: [
-        { spanish: "diré",   english: "I will say"   },
-        { spanish: "dirás",  english: "you will say" },
-        { spanish: "haré",   english: "I will do"    },
-        { spanish: "harás",  english: "you will do"  },
-        { spanish: "harán",  english: "they will do" },
-      ],
-    },
-  ],
-  43: [
-    {
-      timestamp: 53.0,
-      label: "Conditional Endings",
-      words: [
-        { spanish: "cantaría",    english: "I would sing"   },
-        { spanish: "cantarías",   english: "you would sing" },
-        { spanish: "comería",     english: "I would eat"    },
-        { spanish: "condicional", english: "conditional"    },
-      ],
-    },
-    {
-      timestamp: 91.5,
-      label: "Comer & Vivir Conditional",
-      words: [
-        { spanish: "comería",   english: "I would eat"     },
-        { spanish: "comerías",  english: "you would eat"   },
-        { spanish: "viviría",   english: "I would live"    },
-        { spanish: "vivirías",  english: "you would live"  },
-        { spanish: "vivirían",  english: "they would live" },
-      ],
-    },
-  ],
-  44: [
-    {
-      timestamp: 41.2,
-      label: "Irregular Conditionals",
-      words: [
-        { spanish: "tendría", english: "I would have"  },
-        { spanish: "diría",   english: "I would say"   },
-        { spanish: "haría",   english: "I would do"    },
-        { spanish: "saldría", english: "I would leave" },
-        { spanish: "vendría", english: "I would come"  },
-      ],
-    },
-    {
-      timestamp: 85.0,
-      label: "More Irregular Conditionals",
-      words: [
-        { spanish: "querría", english: "I would want"  },
-        { spanish: "sabría",  english: "I would know"  },
-        { spanish: "pondría", english: "I would put"   },
-        { spanish: "podría",  english: "I could"       },
-        { spanish: "habría",  english: "there would be"},
-      ],
-    },
-  ],
-  45: [
-    {
-      timestamp: 44.5,
-      label: "Reflexive Pronouns",
-      words: [
-        { spanish: "me",         english: "myself"         },
-        { spanish: "te",         english: "yourself"       },
-        { spanish: "se",         english: "himself/herself"},
-        { spanish: "nos",        english: "ourselves"      },
-        { spanish: "reflexivo",  english: "reflexive"      },
-      ],
-    },
-    {
-      timestamp: 81.0,
-      label: "Reflexive Verbs",
-      words: [
-        { spanish: "despertarse", english: "to wake up"          },
-        { spanish: "irse",        english: "to leave"            },
-        { spanish: "lavarse",     english: "to wash oneself"     },
-        { spanish: "peinarse",    english: "to comb one's hair"  },
-        { spanish: "cepillarse",  english: "to brush"            },
-      ],
-    },
-  ],
-  46: [
-    {
-      timestamp: 38.9,
-      label: "Object Pronouns",
-      words: [
-        { spanish: "me", english: "to me"        },
-        { spanish: "te", english: "to you"       },
-        { spanish: "nos",english: "to us"        },
-        { spanish: "lo", english: "it/him"       },
-        { spanish: "la", english: "it/her"       },
-        { spanish: "se", english: "to him/her"   },
-      ],
-    },
-    {
-      timestamp: 78.6,
-      label: "Verbs with Pronouns",
-      words: [
-        { spanish: "dar",      english: "to give"    },
-        { spanish: "mandar",   english: "to send"    },
-        { spanish: "decir",    english: "to say/tell"},
-        { spanish: "explicar", english: "to explain" },
-        { spanish: "mostrar",  english: "to show"    },
-      ],
-    },
-  ],
-  47: [
-    {
-      timestamp: 47.5,
-      label: "Affirmative Commands",
-      words: [
-        { spanish: "ven",     english: "come"  },
-        { spanish: "habla",   english: "speak" },
-        { spanish: "escribe", english: "write" },
-        { spanish: "come",    english: "eat"   },
-        { spanish: "corre",   english: "run"   },
-        { spanish: "mira",    english: "look"  },
-      ],
-    },
-    {
-      timestamp: 90.0,
-      label: "Negative Commands",
-      words: [
-        { spanish: "no corras",  english: "don't run"    },
-        { spanish: "no hables",  english: "don't speak"  },
-        { spanish: "no toques",  english: "don't touch"  },
-        { spanish: "no olvides", english: "don't forget" },
-        { spanish: "mandato",    english: "command"      },
-      ],
-    },
-  ],
-  48: [
-    {
-      timestamp: 42.9,
-      label: "Para — Purpose",
-      words: [
-        { spanish: "para",     english: "for/to"   },
-        { spanish: "estudiar", english: "to study" },
-        { spanish: "viajar",   english: "to travel"},
-        { spanish: "soñar",    english: "to dream" },
-        { spanish: "vivir",    english: "to live"  },
-      ],
-    },
-    {
-      timestamp: 85.5,
-      label: "Por — Reason",
-      words: [
-        { spanish: "por",      english: "for/by/through"},
-        { spanish: "gracias",  english: "thanks"        },
-        { spanish: "camino",   english: "I walk"        },
-        { spanish: "teléfono", english: "phone"         },
-        { spanish: "amor",     english: "love"          },
-      ],
-    },
-    {
-      timestamp: 117.5,
-      label: "Por vs Para",
-      words: [
-        { spanish: "por",     english: "for/by"  },
-        { spanish: "para",    english: "for/to"  },
-        { spanish: "gracias", english: "thanks"  },
-        { spanish: "favor",   english: "favor"   },
-        { spanish: "amor",    english: "love"    },
-      ],
-    },
-  ],
-  49: [
-    {
-      timestamp: 45.7,
-      label: "Subjunctive Triggers",
-      words: [
-        { spanish: "quiero",     english: "I want"      },
-        { spanish: "espero",     english: "I hope"      },
-        { spanish: "ojalá",      english: "hopefully"   },
-        { spanish: "subjuntivo", english: "subjunctive" },
-      ],
-    },
-    {
-      timestamp: 76.1,
-      label: "Emotion & Doubt",
-      words: [
-        { spanish: "deseo",      english: "I wish"        },
-        { spanish: "temo",       english: "I fear"        },
-        { spanish: "alegra",     english: "makes happy"   },
-        { spanish: "creo",       english: "I believe"     },
-        { spanish: "importante", english: "important"     },
-      ],
-    },
-  ],
-  50: [
-    {
-      timestamp: 41.2,
-      label: "Mexican Slang",
-      words: [
-        { spanish: "onda",   english: "vibe"        },
-        { spanish: "padre",  english: "cool"        },
-        { spanish: "órale",  english: "wow/let's go"},
-        { spanish: "chido",  english: "cool"        },
-        { spanish: "vale",   english: "okay"        },
-      ],
-    },
-    {
-      timestamp: 84.5,
-      label: "Regional Slang",
-      words: [
-        { spanish: "chévere",   english: "cool (Venezuela)" },
-        { spanish: "bacán",     english: "cool (Chile)"     },
-        { spanish: "guay",      english: "cool (Spain)"     },
-        { spanish: "no manches",english: "no way"           },
-        { spanish: "qué rollo", english: "what's up"        },
-      ],
-    },
-  ],
-  16: [
-    {
-      timestamp: 20.0,
-      label: "Days of the Week",
-      words: [
-        { spanish: "lunes",     english: "Monday"    },
-        { spanish: "martes",    english: "Tuesday"   },
-        { spanish: "miércoles", english: "Wednesday" },
-        { spanish: "jueves",    english: "Thursday"  },
-        { spanish: "viernes",   english: "Friday"    },
-        { spanish: "sábado",    english: "Saturday"  },
-        { spanish: "domingo",   english: "Sunday"    },
-      ],
-    },
-    {
-      timestamp: 42.0,
-      label: "Months of the Year",
-      words: [
-        { spanish: "enero",      english: "January"   },
-        { spanish: "febrero",    english: "February"  },
-        { spanish: "marzo",      english: "March"     },
-        { spanish: "abril",      english: "April"     },
-        { spanish: "mayo",       english: "May"       },
-        { spanish: "junio",      english: "June"      },
-        { spanish: "julio",      english: "July"      },
-        { spanish: "agosto",     english: "August"    },
-        { spanish: "septiembre", english: "September" },
-        { spanish: "octubre",    english: "October"   },
-        { spanish: "noviembre",  english: "November"  },
-        { spanish: "diciembre",  english: "December"  },
-      ],
-    },
-    {
-      timestamp: 65.5,
-      label: "Seasons",
-      words: [
-        { spanish: "primavera", english: "spring" },
-        { spanish: "verano",    english: "summer" },
-        { spanish: "otoño",     english: "fall"   },
-        { spanish: "invierno",  english: "winter" },
-      ],
-    },
-  ],
-}
 
 const STORE_CATALOG: StoreItem[] = [
   // ── Pointer Arrows ──
@@ -2953,10 +1617,13 @@ function compressPhoto(file: File): Promise<string> {
 export default function HablaBeat() {
   const [showSplash, setShowSplash] = useState(true)
   const [splashFading, setSplashFading] = useState(false)
+  const songFile = useSongFiles()
+  const comprehension = useComprehension()
+  const [videoFailed, setVideoFailed] = useState(false)
 
   useEffect(() => {
-    const fadeTimer = setTimeout(() => setSplashFading(true), 2400)
-    const hideTimer = setTimeout(() => setShowSplash(false), 2900)
+    const fadeTimer = setTimeout(() => setSplashFading(true), 1000)
+    const hideTimer = setTimeout(() => setShowSplash(false), 1400)
     return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer) }
   }, [])
 
@@ -2993,7 +1660,7 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
-  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites">("dashboard")
+  const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "progress" | "favorites" | "words" | "all">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
   const [showBestScores, setShowBestScores] = useState(false)
@@ -3813,7 +2480,6 @@ export default function HablaBeat() {
       )
       if (everyOtherCleared) {
         setFreshStampCountry(country)
-        setTimeout(() => setFreshStampCountry(null), 2600)
       }
     }
     // Track Pop high score per song
@@ -3889,6 +2555,7 @@ export default function HablaBeat() {
         categoryId: categoryId,
         sectionId: sectionId,
       })
+      setCurrentSongIndex(allSongs.findIndex((s) => s.number === song.number))
       setCurrentView("ddr")
       trackStart(song.number, "play")
     }
@@ -4171,7 +2838,7 @@ export default function HablaBeat() {
           if (challengesWon) payload.cw = challengesWon
           if (dailyStreak) payload.str = dailyStreak
           const raw = btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "")
-          const url = `${window.location.origin}/challenge/${raw}`
+          const url = `${isApp() ? SITE : window.location.origin}/challenge/${raw}`
           const senderName = userName || "Someone"
           const message = encodeURIComponent(`🥕 ${senderName} challenges you to beat their Fly score on HablaBeat! Can you top it?\n\n${url}`)
           window.location.href = `sms:?&body=${message}`
@@ -4197,11 +2864,11 @@ export default function HablaBeat() {
     ]
 
     return (
-      <div className="h-[100dvh] flex flex-col overflow-hidden relative" style={{ background: "#ffffff" }}>
+      <div className="app-h flex flex-col overflow-hidden relative" style={{ background: "#ffffff" }}>
         {/* Full-screen background image */}
         <div className="absolute inset-0 z-0">
           <img
-            src={`/images/backgrounds/song-${currentSong.number}.jpg`}
+            src={`/images/backgrounds/song-${currentSong.number}.webp`}
             alt={currentSong.title}
             className="w-full h-full object-cover"
           />
@@ -4287,10 +2954,10 @@ export default function HablaBeat() {
         bestFlow={bestFlow}
         initialChallengePhone={friendPhone}
         onBack={() => { setCurrentView(launchedFromDance ? "song" : "songs"); setFriendPhone(""); setLaunchedFromDance(false) }}
-        onNextSong={currentSongIndex < allSongs.length - 1 ? () => {
-          handleNextSong()
-          setCurrentView("ddr")
-        } : undefined}
+        onNextSong={(() => {
+          const next = allSongs[allSongs.findIndex((s) => s.number === currentSong.number) + 1]
+          return next && (() => handlePlayDDR(next.id, next.categoryId, next.sectionId))
+        })()}
         onGameEnd={handleDDRGameEnd}
         onChallengeSent={handleChallengeSent}
         activeTheme={activeTheme}
@@ -4300,7 +2967,7 @@ export default function HablaBeat() {
         onEquipPointer={setActivePointer}
         danceMode={launchedFromDance}
         onOpenBank={() => setCurrentView("coins")}
-        recallBreaks={SONG_RECALL_BREAKS[currentSong.number]}
+        onRecallCoins={(n) => setTotalVocabBank((prev) => prev + n)}
       />
     )
   }
@@ -4310,7 +2977,6 @@ export default function HablaBeat() {
       <SingModeView
         song={currentSong}
         lyricLines={lyricLines}
-        audioUrl={currentAudioUrl}
         onBack={() => setCurrentView(songPageSource === "dance" ? "song" : "songs")}
         onNext={currentSongIndex < allSongs.length - 1 ? handleNextSong : undefined}
         onPrev={currentSongIndex > 0 ? handlePreviousSong : undefined}
@@ -4842,7 +3508,7 @@ export default function HablaBeat() {
   }
 
   // ── FULLSCREEN TABS — Passport / Progress / Favorites ──────────────────────
-  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites")) {
+  if (currentView === "songs" && (homeView === "passport" || homeView === "progress" || homeView === "favorites" || homeView === "words" || homeView === "all")) {
     const TabHeader = ({ title }: { title: string }) => (
       <div className="flex items-center px-4 pt-4 pb-3 gap-3 sticky top-0 z-10" style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
         <button
@@ -5056,6 +3722,39 @@ export default function HablaBeat() {
       )
     }
 
+    // My words — what the player remembers (Comprehension)
+    if (homeView === "words") {
+      return (
+        <div className="min-h-screen" style={{ background: "#eef4fd" }}>
+          <TabHeader title="My words" />
+          <MyWordsView songs={allSongs} onCoins={(n) => setTotalVocabBank((prev) => prev + n)} onPickSong={() => setHomeView("all")} />
+        </div>
+      )
+    }
+
+    // All songs — the full list, with what is on the phone
+    if (homeView === "all") {
+      const sections = curriculumData.flatMap((c) => c.sections.map((sec: any) => ({ ...sec, catId: c.id })))
+      return (
+        <div className="min-h-screen" style={{ background: "#eef4fd" }}>
+          <TabHeader title="All songs" />
+          <AllSongsView
+            groups={sections.map((sec: any) => ({
+              title: [sec.country, sec.title].filter(Boolean).join(" · "),
+              flag: SONG_COUNTRY_MAP[sec.songs[0]?.number]?.flag ?? "",
+              songs: sec.songs,
+            }))}
+            describe={(n) => SONG_DESCRIPTIONS[n] ?? ""}
+            grades={bestGrades}
+            onPlay={(song) => {
+              const sec = sections.find((x: any) => x.songs.some((y: any) => y.number === song.number))
+              if (sec) handlePlayDDR((song as any).id, sec.catId, sec.id)
+            }}
+          />
+        </div>
+      )
+    }
+
     // Favorites — full-page list
     if (homeView === "favorites") {
       return (
@@ -5185,7 +3884,8 @@ export default function HablaBeat() {
               // Locked height so the card does not grow/shrink when sections
               // with different song counts mount during a swipe — keeps the
               // width and frame stable while the slide animation plays.
-              height: "50dvh",
+              minHeight: "50dvh",
+              height: "auto",
               touchAction: "pan-y",
             }}
             onTouchStart={(e) => {
@@ -5215,7 +3915,7 @@ export default function HablaBeat() {
             {(missionNextSong?.number ?? missionSongs[0]?.number) != null && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={`/images/backgrounds/song-${missionNextSong?.number ?? missionSongs[0]?.number}.jpg`}
+                src={`/images/backgrounds/song-${missionNextSong?.number ?? missionSongs[0]?.number}.webp`}
                 alt={missionSec?.title ?? ""}
                 className="absolute inset-0 w-full h-full object-cover"
                 draggable={false}
@@ -5327,6 +4027,7 @@ export default function HablaBeat() {
                                     const r = e.currentTarget.getBoundingClientRect()
                                     setBunnyOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
                                     setBunnyAnim("enter")
+                                    setVideoFailed(false)
                                     setBunnyExpanded(true)
                                   }}
                                   className="w-11 h-11 object-contain ml-1 cursor-pointer flex-shrink-0"
@@ -5392,6 +4093,11 @@ export default function HablaBeat() {
                     ¡Vamos!
                   </button>
                 </div>
+                {(() => {
+                  const n = (missionNextSong ?? missionSongs[0])?.number
+                  if (n == null || songFile(n).state === "ready") return null
+                  return <p className="text-center text-sm font-semibold text-gray-700 mt-2">Downloads once, {songMB(n)} MB. Then it plays offline.</p>
+                })()}
               </div>
 
               {/* Expanded bunny — Mexico shows a video that auto-collapses
@@ -5419,8 +4125,10 @@ export default function HablaBeat() {
                   "Nicaragua":          "/videos/nicaragua.mp4",
                   "Panama":             "/videos/panama.mp4",
                 }
-                const videoSrc = COUNTRY_VIDEOS[country]
-                if (videoSrc) {
+                const videoPath = COUNTRY_VIDEOS[country]
+                // The app streams these; offline (or if one fails) the bunny simply grows.
+                const videoSrc = videoPath && (isApp() ? SITE + videoPath : videoPath)
+                if (videoSrc && navigator.onLine && !videoFailed) {
                   // Full-screen white modal that zooms in from the small bunny's
                   // position and zooms back out on close.
                   const origin = bunnyOrigin
@@ -5450,6 +4158,7 @@ export default function HablaBeat() {
                           position. transitionend on this drives unmount. */}
                       <video
                         src={videoSrc}
+                        onError={() => setVideoFailed(true)}
                         autoPlay
                         playsInline
                         onEnded={closeWithZoom}
@@ -5497,8 +4206,8 @@ export default function HablaBeat() {
           <div className="pt-2">
             <div className="flex items-center justify-between mb-2 px-1">
               <h2 className="font-black text-base text-gray-900">Your Americas Tour</h2>
-              <button onClick={() => setHomeView("map")} className="text-xs font-bold text-gray-500 active:scale-95 transition-all">
-                See all {allSecs.length} →
+              <button onClick={() => setHomeView("map")} className="min-h-[44px] pl-4 text-sm font-bold text-gray-700 active:scale-95 transition-all">
+                Map →
               </button>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4" style={{ scrollbarWidth: "none" }}>
@@ -5521,7 +4230,7 @@ export default function HablaBeat() {
                     {sec.songs[0]?.number != null && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={`/images/backgrounds/song-${sec.songs[0].number}.jpg`}
+                        src={`/images/backgrounds/song-${sec.songs[0].number}.webp`}
                         alt={sec.title}
                         className="absolute inset-0 w-full h-full object-cover"
                         draggable={false}
@@ -5598,16 +4307,23 @@ export default function HablaBeat() {
                 className="flex flex-col items-center justify-center gap-0.5 px-2 py-2.5 rounded-xl active:scale-95 transition-all disabled:cursor-default disabled:active:scale-100"
                 style={{ background: "rgba(255,255,255,0.95)", border: "1px solid rgba(0,0,0,0.06)" }}>
                 <div className="text-lg leading-none">{emoji}</div>
-                <div className="font-black text-[11px] text-gray-900 truncate max-w-full">{line}</div>
+                <div className="font-black text-xs text-gray-900 truncate max-w-full">{line}</div>
               </button>
             )
             return (
-              <div className="grid grid-cols-4 gap-2 mt-6">
+              <>
+              <button onClick={() => setHomeView("all")} className="w-full mt-6 px-4 min-h-[56px] rounded-2xl flex items-center gap-3 text-left active:scale-[0.98] transition-transform" style={{ background: "#fff", border: "1px solid rgba(0,0,0,0.08)" }}>
+                <span className="text-lg" aria-hidden>🎵</span>
+                <span className="flex-1 font-black text-gray-900">All songs</span>
+                <span className="text-sm font-semibold text-gray-700">{isApp() ? `${allSongs.filter((x) => songFile(x.number).state === "ready").length} of ${allSongs.length} on this phone` : `${allSongs.length} songs`}</span>
+              </button>
+              <div className="grid grid-cols-4 gap-2 mt-2">
                 {tile("passport", "📘", "Passport", () => setHomeView("passport"))}
                 {tile("progress", "📈", "Progress", () => setHomeView("progress"))}
                 {tile("favs", "⭐", "Favorites", () => setHomeView("favorites"))}
-                {tile("map",  "🗺️", "Map", () => setHomeView("map"))}
+                {tile("words", "🧠", comprehension.later.length > 0 ? `My words (${comprehension.later.length})` : "My words", () => setHomeView("words"))}
               </div>
+              </>
             )
           })()}
 
@@ -5879,7 +4595,7 @@ export default function HablaBeat() {
 
   if (currentView === "songs") {
     return (
-      <div className="swirl-bg h-[100dvh] overflow-hidden flex flex-col">
+      <div className="swirl-bg app-h overflow-hidden flex flex-col">
         {/* Animated swirl background styles */}
         <style>{`
           .swirl-bg {
@@ -6154,7 +4870,7 @@ export default function HablaBeat() {
                   "--ox": worldZoomOrigin.x, "--oy": worldZoomOrigin.y,
                 } as React.CSSProperties}
               >
-                <div className="world-content-in h-[100dvh] flex flex-col overflow-hidden">
+                <div className="world-content-in app-h flex flex-col overflow-hidden">
                   {/* Back button — absolute top-left */}
                   <div className="absolute top-4 left-4 z-40">
                     <button onClick={closeWorld}
@@ -6243,7 +4959,7 @@ export default function HablaBeat() {
                       return (
                         <img
                           key={`${s.id}-${idx}`}
-                          src={`/images/backgrounds/song-${s.number}.jpg`}
+                          src={`/images/backgrounds/song-${s.number}.webp`}
                           alt={s.title}
                           className="absolute inset-0 w-full h-full object-cover"
                           draggable={false}
@@ -6524,7 +5240,7 @@ export default function HablaBeat() {
                                 >
                                   <div className="flex gap-3 p-3">
                                     <div className="flex-shrink-0 rounded-xl overflow-hidden" style={{ width: "80px", height: "80px", boxShadow: "0 2px 8px rgba(0,0,0,0.12)" }}>
-                                      <img src={`/images/backgrounds/song-${song.number}.jpg`} alt={song.title} className="w-full h-full object-cover" />
+                                      <img src={`/images/backgrounds/song-${song.number}.webp`} alt={song.title} className="w-full h-full object-cover" />
                                     </div>
                                     <div className="flex-1 min-w-0 py-1">
                                       <div className="flex items-start justify-between gap-2">
@@ -6758,7 +5474,7 @@ export default function HablaBeat() {
     const visibleRange = 6 // how many covers on each side
 
     return (
-      <div className="h-[100dvh] flex flex-col overflow-hidden" style={{ background: "linear-gradient(180deg, #0a0a0a 0%, #1a1a2e 50%, #0a0a0a 100%)" }}>
+      <div className="app-h flex flex-col overflow-hidden" style={{ background: "linear-gradient(180deg, #0a0a0a 0%, #1a1a2e 50%, #0a0a0a 100%)" }}>
 
         {/* Main content — vertically centered with equal padding top and bottom */}
         <div className="flex-1 flex flex-col items-center justify-center pb-16">
@@ -6831,7 +5547,7 @@ export default function HablaBeat() {
                       border: offset === 0 ? "3px solid rgba(255,255,255,0.3)" : "1px solid rgba(255,255,255,0.1)",
                     }}>
                       <img
-                        src={`/images/backgrounds/song-${song.number}.jpg`}
+                        src={`/images/backgrounds/song-${song.number}.webp`}
                         alt={song.title}
                         style={{ width: "100%", height: "100%", objectFit: "cover" }}
                         draggable={false}

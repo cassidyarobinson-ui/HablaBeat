@@ -14,7 +14,11 @@ import Image from "next/image"
 import { getPointer, firePointerEffect, POINTER_KEYFRAMES } from "@/lib/pointers"
 import { useGamepad, type PadButton, type PadMapping, loadPadMapping, savePadMapping, clearPadMapping } from "@/hooks/use-gamepad"
 import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
-import VocabFly, { type FlyWord } from "./vocab-fly"
+import RecallTest from "./recall-test"
+import { SongLoader, useSongAudio } from "./song-loader"
+import { hasRecall } from "@/lib/songs/quiz"
+import { saveForLater } from "@/lib/songs/comprehension"
+import { isApp, setSongPlaying, SITE } from "@/lib/songs/downloads"
 
 // Types
 interface KaraokeWord {
@@ -192,7 +196,8 @@ interface DDRGameProps {
   onEquipPointer?: (id: string) => void
   danceMode?: boolean
   onOpenBank?: () => void
-  recallBreaks?: { timestamp: number; words: FlyWord[]; label: string }[]
+  /** Offers the optional Recall Test on the results screen. */
+  onRecallCoins?: (coins: number) => void
 }
 
 // Mini catalog for in-game loadout UI (pointers only)
@@ -289,11 +294,16 @@ const SONG_KEYWORDS: Record<number, Set<string>> = {
   50: new Set(["onda","padre","órale","manches","guay","chévere","bacán","vale","aguas","frases","vas","encajar","feliz","también","libro","amigo","bien","chido","rollo","ruido","serio","va","creo","ajá","jerga","lugar","hablas","flow","natural","hablar","méxico","españa","chile","perú","eres","tú","bueno","parte","club","sí","ahora","hablo","viviera","cancún","preguntan","aprendiste","fácil","rola","listo"]),
 }
 
-export default function DDRGame({ songNumber, songTitle, userName = "", userPhoto = "", totalChallengesSent = 0, challengesWon = 0, dailyStreak = 0, totalVocabBank = 0, bestFlow = 0, initialChallengePhone = "", onBack, onNextSong, onGameEnd, onChallengeSent, activeTheme = "theme-default", activePointer = "pointer-bunny", storeOwned = ["pointer-bunny"], onEquipTheme, onEquipPointer, danceMode = false, onOpenBank, recallBreaks }: DDRGameProps) {
+let sharedContext: AudioContext | null = null
+function soundContext() {
+  return (sharedContext ??= new (window.AudioContext || (window as any).webkitAudioContext)())
+}
+
+export default function DDRGame({ songNumber, songTitle, userName = "", userPhoto = "", totalChallengesSent = 0, challengesWon = 0, dailyStreak = 0, totalVocabBank = 0, bestFlow = 0, initialChallengePhone = "", onBack, onNextSong, onGameEnd, onChallengeSent, activeTheme = "theme-default", activePointer = "pointer-bunny", storeOwned = ["pointer-bunny"], onEquipTheme, onEquipPointer, danceMode = false, onOpenBank, onRecallCoins }: DDRGameProps) {
   // Sound effects for interactive coins/carrots
   const playCoinSound = () => {
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
+      const ctx = soundContext()
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.connect(gain)
@@ -310,7 +320,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   }
   const playCarrotSound = () => {
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
+      const ctx = soundContext()
       const bufferSize = ctx.sampleRate * 0.08
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
       const data = buffer.getChannelData(0)
@@ -331,7 +341,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     } catch {}
   }
 
-  const [gameState, setGameState] = useState<"loading" | "setup" | "playing" | "recall_break" | "ended">("loading")
+  const [gameState, setGameState] = useState<"loading" | "setup" | "playing" | "error" | "ended">("loading")
   const hasSeenTutorial = typeof window !== "undefined" && localStorage.getItem("hablabeat-tutorial-done") === "true"
   const [tutorialStep, setTutorialStep] = useState(hasSeenTutorial ? 5 : 0)
   const [tutorialComplete, setTutorialComplete] = useState(hasSeenTutorial)
@@ -367,11 +377,13 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   const fadeStartedRef = useRef(false)
   /** Tracks if the Dragon Breath combo-shield has been used this song */
   const comboShieldUsedRef = useRef(false)
-  // Recall break tracking
-  const recallBreaksFiredRef = useRef<Set<number>>(new Set())
-  const [currentBreakIndex, setCurrentBreakIndex] = useState<number>(-1)
-  const [recallCoins, setRecallCoins] = useState(0)
-  const [recallScores, setRecallScores] = useState<{ label: string; score: number; max: number }[]>([])
+  /** Ends the song a fixed time after the last note, whatever the volume does */
+  const fadeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const readyRef = useRef<HTMLDivElement>(null)
+  const [countdown, setCountdown] = useState(0)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [recall, setRecall] = useState<"offer" | "open" | "later" | "hidden" | { correct: number; asked: number }>("offer")
+  const audioSrc = useSongAudio(songNumber)
   // Mobile detection for Rhythm Hive-style single-lane layout
   const [isMobile, setIsMobile] = useState(false)
   const isMobileRef = useRef(false)
@@ -417,22 +429,26 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     // instead of getting stuck on the loading screen.
     autoStartedRef.current = false
     setGameState("loading")
+    setRecall("offer")
+    let live = true
     fetch(`/timing/song-${songNumber}.json`)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Timing ${res.status}`)
+        return res.json()
+      })
       .then((data: TimingData) => {
+        if (!live) return
         setTimingData(data)
         setGameState("setup")
       })
       .catch((err) => {
         console.error("Failed to load timing data:", err)
+        if (live) setGameState("error")
       })
-    // Reset recall break fire-state so quizzes trigger fresh on each song
-    recallBreaksFiredRef.current = new Set()
-    setCurrentBreakIndex(-1)
-    setRecallScores([])
-  }, [songNumber])
+    return () => { live = false }
+  }, [songNumber, loadAttempt])
   useEffect(() => {
-    if (gameState === "setup" && timingData && !autoStartedRef.current) {
+    if (gameState === "setup" && timingData?.songNumber === songNumber && audioSrc && !autoStartedRef.current) {
       autoStartedRef.current = true
       const skip = typeof window !== "undefined" && localStorage.getItem("hablabeat-tutorial-done") === "true"
       setTutorialStep(skip ? 5 : 0)
@@ -441,7 +457,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       startGame()
     }
     if (gameState !== "setup" && gameState !== "playing") autoStartedRef.current = false
-  }, [gameState, timingData])
+  }, [gameState, timingData, audioSrc])
 
   // Speed multiplier: affects playback rate (pitch preserved via Web Audio or playbackRate)
   const getSpeedRate = useCallback(() => {
@@ -465,6 +481,8 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     const wordNotes: Omit<Note, "lane">[] = []
     timingData.lyrics.forEach((line, lineIndex) => {
       line.words.forEach((word, wordIndex) => {
+        // A few lyrics have a word with no time; it can't be a note.
+        if (!Number.isFinite(word.timestamp)) return
         if (keywordSet) {
           const stripped = stripPunct(word.text)
           if (!keywordSet.has(stripped)) return
@@ -497,9 +515,15 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     return fillGaps(allNotes)
   }, [timingData, speed, songNumber])
 
+  const clearFade = () => {
+    if (fadeTimerRef.current) clearInterval(fadeTimerRef.current)
+    fadeTimerRef.current = null
+  }
+
   // Start game — create audio directly in click handler (required for autoplay)
   const startGame = useCallback(() => {
-    if (!timingData) return
+    if (!timingData || !audioSrc) return
+    clearFade()
 
     // Prevent double-invoke from creating duplicate audio
     if (audioRef.current) {
@@ -522,7 +546,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     setTotalHits(0)
 
     // Create audio immediately in the click handler (user gesture required)
-    const audio = new Audio(timingData.audioUrl)
+    const audio = new Audio(audioSrc)
     audio.crossOrigin = "anonymous"
     // Set speed (playbackRate) with pitch preservation
     const rate = getSpeedRate()
@@ -541,12 +565,24 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       }
     })
 
+    audio.addEventListener("error", () => {
+      if (audioRef.current === audio) setGameState("error")
+    })
+    // Keep the pause screen true to the audio: phone calls and other apps can stop it too.
+    audio.addEventListener("pause", () => {
+      if (audioRef.current === audio && !audio.ended) setIsPaused(true)
+    })
+    audio.addEventListener("play", () => {
+      if (audioRef.current === audio) setIsPaused(false)
+    })
+
     // If user has seen tutorial, just play. Otherwise pause for tutorial overlay.
     const skipTutorial = typeof window !== "undefined" && localStorage.getItem("hablabeat-tutorial-done") === "true"
     if (skipTutorial) {
       audio.currentTime = 0
       audio.play().catch((err) => {
         console.error("Audio play failed:", err)
+        if (audioRef.current === audio) setIsPaused(true)
       })
       setIsPaused(false)
     } else {
@@ -559,20 +595,50 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       setIsPaused(true)
     }
     setGameState("playing")
-  }, [timingData, createNotes, getSpeedRate])
+  }, [timingData, audioSrc, createNotes, getSpeedRate])
 
-  // Pause/resume toggle
-  const togglePause = useCallback(() => {
-    const audio = audioRef.current
-    if (!audio) return
-    if (audio.paused) {
-      audio.play()
-      setIsPaused(false)
-    } else {
-      audio.pause()
-      setIsPaused(true)
-    }
+  // Pause at once; resume after a short count so the next word isn't a surprise.
+  const resumeSong = useCallback(() => {
+    setCountdown((c) => c || 3)
   }, [])
+  useEffect(() => {
+    if (countdown === 0) return
+    const t = setTimeout(() => {
+      if (countdown === 1) audioRef.current?.play().catch(() => setIsPaused(true))
+      setCountdown(countdown - 1)
+    }, 600)
+    return () => clearTimeout(t)
+  }, [countdown])
+  const pauseSong = useCallback(() => {
+    setCountdown(0)
+    audioRef.current?.pause()
+    setIsPaused(true)
+  }, [])
+  const togglePause = useCallback(() => {
+    if (tutorialStepRef.current < 5) return
+    if (audioRef.current?.paused) resumeSong()
+    else pauseSong()
+  }, [pauseSong, resumeSong])
+
+  // Leaving the app pauses the song. It never restarts by itself.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && gameState === "playing" && tutorialStepRef.current >= 5) pauseSong()
+    }
+    document.addEventListener("visibilitychange", onHide)
+    return () => document.removeEventListener("visibilitychange", onHide)
+  }, [gameState, pauseSong])
+
+  // Downloads wait while notes are falling.
+  useEffect(() => {
+    setSongPlaying(gameState === "playing" && !isPaused)
+    return () => setSongPlaying(false)
+  }, [gameState, isPaused])
+
+  // Speed can change while paused. Notes follow the audio's own clock, so they stay in time.
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = getSpeedRate()
+  }, [getSpeedRate])
 
   // Render loop
   useEffect(() => {
@@ -602,23 +668,17 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       const tSecs = Math.floor(displayTotal % 60)
       setTotalTime(`${tMins}:${tSecs.toString().padStart(2, "0")}`)
 
-      // Check recall breaks — pause game when audio reaches a break timestamp
-      if (recallBreaks && audio) {
-        for (let i = 0; i < recallBreaks.length; i++) {
-          if (!recallBreaksFiredRef.current.has(i) && currentTime >= recallBreaks[i].timestamp) {
-            recallBreaksFiredRef.current.add(i)
-            setCurrentBreakIndex(i)
-            audio.pause()
-            setGameState("recall_break")
-            return // stop render loop — will resume after recall quiz
-          }
-        }
-      }
-
       container.innerHTML = ""
 
       // Don't render notes during tutorial — prevents bubbles stacking behind the overlay
       if (tutorialStepRef.current < 5) return
+
+      // Long intros: say when the first word is coming.
+      if (readyRef.current) {
+        const wait = notesRef.current[0] ? notesRef.current[0].timestamp - currentTime : 0
+        const text = wait > NOTE_TRAVEL_TIME + 1 ? `Get ready… first word in ${Math.ceil(wait)}` : ""
+        if (readyRef.current.textContent !== text) readyRef.current.textContent = text
+      }
 
       notesRef.current.forEach((note) => {
         if (!note.hit) {
@@ -641,7 +701,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                 : (1 - progress) * 35 // 35deg tilt at top → 0 at hit line
               const opacity = note.missed
                 ? Math.max(0, 1 - (yPosition - HIT_LINE_POSITION * 100) / 20) // Fade out as it exits
-                : Math.min(1, 0.4 + progress * 0.6) // fade in slightly
+                : Math.min(1, 0.85 + progress * 0.15) // readable from the start
 
               const laneColor = LANE_HEX[note.lane] || "#ffffff"
               const noteEl = document.createElement("div")
@@ -661,13 +721,14 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                 pointer-events: none;
               `
 
-              const englishLabel = note.english && note.english.toLowerCase() !== note.text.toLowerCase()
-                ? `<div style="font-size:clamp(11px,2.5vw,15px);font-weight:700;color:#fde68a;text-shadow:0 1px 4px rgba(0,0,0,0.7);line-height:1;text-align:center;padding:0 4px;margin-bottom:2px">${note.english}</div>`
-                : ""
+              const english = note.english && note.english.toLowerCase() !== note.text.toLowerCase() ? note.english : ""
+              const size = note.text.length > 12 ? 13 : note.text.length > 8 ? 15 : note.text.length > 3 ? 19 : 24
               noteEl.innerHTML = `
-                ${englishLabel}
-                <div style="font-size:clamp(14px,3.5vw,22px);font-weight:900;color:#ffffff;text-shadow:0 2px 6px rgba(0,0,0,0.6),0 0 12px rgba(0,0,0,0.3);line-height:1.2;text-align:center;padding:0 4px;margin-bottom:4px">${note.text}</div>
-                <div style="width:80%;max-width:140px;height:4px;border-radius:2px;background:${laneColor};box-shadow:0 0 8px ${laneColor}80,0 0 16px ${laneColor}40"></div>
+                <div style="max-width:100%;padding:5px 8px 6px;border-radius:10px;background:rgba(15,23,42,.78);text-align:center">
+                  ${english ? `<div style="font-size:13px;font-weight:700;color:#fde68a;line-height:1.15">${english}</div>` : ""}
+                  <div style="font-size:${size}px;font-weight:900;color:#fff;line-height:1.2;white-space:nowrap">${note.text}</div>
+                </div>
+                <div style="width:80%;max-width:140px;height:5px;margin-top:3px;border-radius:3px;background:${laneColor}"></div>
               `
 
               container.appendChild(noteEl)
@@ -703,26 +764,20 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       const lastBubbleExitTime = lastNoteCheck ? lastNoteCheck.timestamp + HIT_WINDOWS.MISS + MISS_EXIT_TIME : 0
       if (lastNoteCheck && currentTime > lastBubbleExitTime && !fadeStartedRef.current) {
         fadeStartedRef.current = true
-        // Fade out audio over ~3 seconds, then show the score
+        // Fade for 3 seconds, then show the score. Counted in steps, because
+        // iPhones ignore volume changes and the fade would never "finish".
         const fadeAudio = audioRef.current
-        if (fadeAudio && !fadeAudio.paused) {
-          const fadeInterval = setInterval(() => {
-            if (fadeAudio.volume > 0.03) {
-              fadeAudio.volume = Math.max(0, fadeAudio.volume - 0.025) // ~3s fade (0.025 * 40 steps @ 75ms)
-            } else {
-              clearInterval(fadeInterval)
-              fadeAudio.pause()
-              setGameState("ended")
-              if (animationRef.current) {
-                cancelAnimationFrame(animationRef.current)
-                animationRef.current = null
-              }
-            }
-          }, 75)
-        } else {
-          // Audio already stopped — go straight to the score
+        let step = 0
+        fadeTimerRef.current = setInterval(() => {
+          if (!fadeAudio || fadeAudio !== audioRef.current) return clearFade()
+          if (fadeAudio.paused && !fadeAudio.ended) return
+          step++
+          fadeAudio.volume = Math.max(0, 1 - step / 40)
+          if (step < 40) return
+          clearFade()
           setGameState("ended")
-        }
+          fadeAudio.pause()
+        }, 75)
         return
       }
 
@@ -828,27 +883,27 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   // Tutorial keyboard/touch input
   const tutorialLanes = [0, 3, 2, 1] // left, right, up, down
   const tutorialLabels = ["← LEFT", "→ RIGHT", "↑ UP", "↓ DOWN"]
+  const finishTutorial = () => {
+    if (tutorialStepRef.current >= 5) return
+    try { localStorage.setItem("hablabeat-tutorial-done", "true") } catch {}
+    setTutorialComplete(false)
+    setTutorialStep(5)
+    tutorialStepRef.current = 5
+    if (audioRef.current) {
+      audioRef.current.currentTime = 0
+      audioRef.current.play().catch(() => setIsPaused(true))
+    }
+  }
   const handleTutorialHit = useCallback((lane: number) => {
     const expectedLane = tutorialLanes[tutorialStepRef.current]
     if (lane !== expectedLane) return
     const nextStep = tutorialStepRef.current + 1
-    if (nextStep >= 4) {
+    // Two taps teach it on a phone; a keyboard or mat needs all four arrows.
+    if (nextStep >= (isMobileRef.current ? 2 : 4)) {
       setTutorialStep(4)
       tutorialStepRef.current = 4
       setTutorialComplete(true)
-      // Save that user has completed tutorial
-      try { localStorage.setItem("hablabeat-tutorial-done", "true") } catch {}
-      // After celebration, unpause the song
-      setTimeout(() => {
-        setTutorialComplete(false)
-        setTutorialStep(5) // past 4 = tutorial done
-        tutorialStepRef.current = 5
-        setIsPaused(false)
-        if (audioRef.current) {
-          audioRef.current.currentTime = 0
-          audioRef.current.play().catch(() => {})
-        }
-      }, 1200)
+      setTimeout(finishTutorial, 900)
     } else {
       setTutorialStep(nextStep)
       tutorialStepRef.current = nextStep
@@ -1038,6 +1093,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   // Cleanup audio on unmount
   useEffect(() => {
     return () => {
+      clearFade()
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current = null
@@ -1253,23 +1309,21 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     el.style.cssText = `
       left: 0; right: 0; bottom: 15%; text-align: center;
       display: flex; justify-content: center;
-      animation: ddrJudgmentFade 1.5s ease-out forwards; z-index: 100;
+      animation: ddrJudgmentFade 0.9s ease-out forwards; z-index: 100;
     `
     el.innerHTML = `<span style="
-      font-size: clamp(1.8rem, 5vw, 3.2rem);
+      font-size: clamp(1.25rem, 5vw, 2.4rem);
       font-weight: 900;
       color: #ffffff;
       background: linear-gradient(135deg, rgba(59,130,246,0.9), rgba(99,102,241,0.9));
       padding: 6px 18px;
       border-radius: 999px;
       border: 3px solid rgba(255,255,255,0.6);
-      box-shadow: 0 0 30px rgba(59,130,246,0.9), 0 0 60px rgba(99,102,241,0.4), 0 4px 12px rgba(0,0,0,0.5);
-      text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
       line-height: 1.2;
       white-space: nowrap;
     ">${judgment}</span>`
     container.appendChild(el)
-    setTimeout(() => el.remove(), 2500)
+    setTimeout(() => el.remove(), 900)
   }
 
   const checkEncouragement = (currentCombo: number) => {
@@ -1365,9 +1419,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     if (gameState === "ended") {
       if (onGameEnd) {
         const { grade } = getGrade()
-        const recallSum = recallScores.reduce((s, r) => s + r.score, 0)
-        const combinedScore = scoreRef.current + recallSum
-        onGameEnd(songNumber, maxComboRef.current, combinedScore, grade)
+        onGameEnd(songNumber, maxComboRef.current, scoreRef.current, grade)
       }
       if (initialChallengePhone) {
         // Auto-trigger challenge flow so score is built and modal opens
@@ -1377,6 +1429,9 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   }, [gameState])
 
   const resetGame = () => {
+    clearFade()
+    setCountdown(0)
+    setRecall("offer")
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current = null
@@ -1420,98 +1475,16 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     const stripPunct = (s: string) => s.replace(/[^a-záéíóúüñ]/gi, "").toLowerCase()
     return timingData.lyrics.reduce((sum, line) => sum + line.words.filter(w => {
       const stripped = stripPunct(w.text)
-      if (!keywordSet.has(stripped)) return false
+      if (!Number.isFinite(w.timestamp) || !keywordSet.has(stripped)) return false
       if (stripped.length <= 1 && line.words.length > 1) return false
       return true
     }).length, 0)
   })()
 
-  // RECALL BREAK STATE — bunny quiz between song sections
-  if (gameState === "recall_break" && recallBreaks && currentBreakIndex >= 0) {
-    const brk = recallBreaks[currentBreakIndex]
-    // Match the DDR background so the break feels like the same screen
-    const recallThemeBg: Record<string, string> = {
-      "theme-default":  `url(/images/backgrounds/song-${songNumber}.jpg) center/cover no-repeat fixed`,
-      "theme-galaxy":   "linear-gradient(135deg, #0f0520 0%, #1e1b4b 50%, #312e81 100%)",
-      "theme-cyber":    "linear-gradient(135deg, #0a0a1a 0%, #001a33 50%, #003355 100%)",
-      "theme-sunset":   "linear-gradient(135deg, #ff6b35 0%, #f7c59f 40%, #ffe0cc 100%)",
-      "theme-aurora":   "linear-gradient(135deg, #001a00 0%, #004d1a 30%, #002244 60%, #1a0033 100%)",
-      "theme-shadow":   "linear-gradient(135deg, #0a0000 0%, #1a0000 40%, #2d0a0a 100%)",
-      "theme-cloud":    "linear-gradient(135deg, #c9e8ff 0%, #e8f4ff 40%, #fff3e8 100%)",
-      "theme-gold":     "linear-gradient(135deg, #1a1200 0%, #4a3800 40%, #c9a227 100%)",
-      "theme-anime":    "linear-gradient(135deg, #ffe0f0 0%, #e0d4ff 50%, #c8e8ff 100%)",
-    }
-    const recallBg = recallThemeBg[activeTheme] ?? recallThemeBg["theme-default"]
+  if (gameState === "loading" || gameState === "setup" || gameState === "error") {
     return (
-      <div className="fixed inset-0 z-[300]">
-        <VocabFly
-          title={brk.label}
-          icon="🐰"
-          phase1={{
-            words: brk.words,
-            speedBase: 0.26,
-            speedVariance: 0.10,
-            waveInterval: 4200,
-            label: brk.label,
-            bgGradient: recallBg,
-            bubbleBg: "#bfdbfe",
-            bubbleText: "#1d4ed8",
-            progressGrad: "linear-gradient(90deg,#60a5fa,#3b82f6)",
-            badgeColor: "rgba(29,78,216,0.5)",
-          }}
-          accentColor="linear-gradient(135deg,#1d4ed8,#1e40af)"
-          coins={recallCoins}
-          skipIntro
-          onCoinsChange={(delta) => setRecallCoins((c) => c + delta)}
-          onClose={() => {
-            // Save a 0 score if user skips. Each correct fly-game answer = 10 pts.
-            setRecallScores(prev => prev.length <= currentBreakIndex ? [...prev, { label: brk.label, score: 0, max: brk.words.length * 10 }] : prev)
-            // Resume the DDR game
-            setGameState("playing")
-            if (audioRef.current) {
-              audioRef.current.play()
-            }
-          }}
-          onGameEnd={(s: number) => {
-            // Save recall score for this section
-            setRecallScores(prev => [...prev, { label: brk.label, score: s, max: brk.words.length * 10 }])
-            // Resume the DDR game
-            setGameState("playing")
-            if (audioRef.current) {
-              audioRef.current.play()
-            }
-          }}
-          activePointer={activePointer}
-          storeOwned={storeOwned}
-          onEquipPointer={onEquipPointer}
-        />
-      </div>
-    )
-  }
-
-  // Tutorial is now an overlay within the playing state
-
-  // LOADING STATE
-  if (gameState === "loading") {
-    return (
-      <div className="min-h-screen bg-gray-50 text-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-4xl mb-4 animate-pulse">🎵</div>
-          <p className="text-gray-500">Loading timing data...</p>
-        </div>
-      </div>
-    )
-  }
-
-  // SETUP STATE — auto-starts via useEffect, render loading view briefly
-  if (gameState === "setup") {
-    return (
-      <div className="min-h-screen bg-gray-50 text-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-4xl mb-4 animate-pulse">🎵</div>
-          <p className="text-gray-500">Starting...</p>
-        </div>
-      </div>
+      <SongLoader song={songNumber} title={songTitle} error={gameState === "error"} onBack={onBack}
+        onRetry={() => { audioRef.current = null; setLoadAttempt((n) => n + 1) }} />
     )
   }
 
@@ -1536,7 +1509,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
 
           {/* Song image header */}
           <div className="relative h-32 overflow-hidden">
-            <img src={`/images/backgrounds/song-${songNumber}.jpg`} alt={songTitle}
+            <img src={`/images/backgrounds/song-${songNumber}.webp`} alt={songTitle}
               style={{ width: "100%", height: "100%", objectFit: "cover", filter: "brightness(0.6)" }} />
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <h2 className="text-white font-black text-2xl text-center" style={{ textShadow: "0 2px 12px rgba(0,0,0,0.8)" }}>{songTitle}</h2>
@@ -1919,7 +1892,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     if (challengesWon) payload.cw = challengesWon
     if (dailyStreak) payload.str = dailyStreak
     const raw = btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "")
-    const url = `${window.location.origin}/challenge/${raw}`
+    const url = `${isApp() ? SITE : window.location.origin}/challenge/${raw}`
     setChallengeUrl(url)
     // Open SMS directly — user picks who to text on their phone
     const senderName = userName || "Someone"
@@ -1934,226 +1907,66 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   if (gameState === "ended") {
     const { grade, color: gradeColor } = getGrade()
     return (
-      <div className="fixed inset-0 text-gray-800 flex items-center justify-center overflow-hidden" style={{
+      <div className="fixed inset-0 safe-screen text-gray-800 overflow-y-auto" style={{
         background: "linear-gradient(160deg, #e8f0fe 0%, #dbe6f8 20%, #c9d9f2 40%, #b8cded 60%, #a7c1e8 80%, #96b5e3 100%)",
         zIndex: 50,
       }}>
-        {/* Falling gold coins — interactive, matching setup page */}
-        <div className="absolute inset-0 overflow-hidden" style={{ zIndex: 0 }}>
-          {[
-            { left: "3%",  size: 30, duration: "6s",   delay: "0s",   rotate: 15 },
-            { left: "12%", size: 22, duration: "7.5s", delay: "1.5s", rotate: -20 },
-            { left: "22%", size: 26, duration: "5.5s", delay: "0.5s", rotate: 35 },
-            { left: "33%", size: 18, duration: "8s",   delay: "2.5s", rotate: -10 },
-            { left: "43%", size: 28, duration: "6.5s", delay: "0.8s", rotate: 25 },
-            { left: "55%", size: 20, duration: "7s",   delay: "1.8s", rotate: -30 },
-            { left: "65%", size: 24, duration: "5.8s", delay: "3s",   rotate: 40 },
-            { left: "76%", size: 32, duration: "6.2s", delay: "0.3s", rotate: -15 },
-            { left: "86%", size: 20, duration: "9s",   delay: "4s",   rotate: 20 },
-            { left: "94%", size: 26, duration: "7s",   delay: "2s",   rotate: -25 },
-            { left: "8%",  size: 16, duration: "8.5s", delay: "3.5s", rotate: 30 },
-            { left: "48%", size: 22, duration: "6.8s", delay: "1s",   rotate: -35 },
-          ].map((c, i) => (
-            <div key={`end-coin-${i}`} onClick={playCoinSound} onMouseEnter={playCoinSound} style={{
-              position: "absolute",
-              left: c.left,
-              top: "-60px",
-              width: `${c.size}px`,
-              height: `${c.size}px`,
-              borderRadius: "50%",
-              background: "conic-gradient(from 160deg,#D97706,#FBBF24 30%,#FDE68A 50%,#FBBF24 70%,#D97706)",
-              border: `${c.size > 30 ? 2 : 1.5}px solid #92400E`,
-              boxShadow: "0 2px 8px rgba(0,0,0,0.15), inset 0 -2px 4px rgba(120,53,0,0.4), inset 1px 1px 4px rgba(254,243,199,0.5)",
-              animation: `endCoinFall ${c.duration} ${c.delay} ease-in infinite`,
-              ["--r" as any]: `${c.rotate}deg`,
-              cursor: "pointer",
-            }}>
-              <div style={{ position: "absolute", top: "15%", left: "20%", width: "30%", height: "18%", background: "radial-gradient(ellipse,rgba(255,255,255,0.55),rgba(255,255,255,0) 70%)", borderRadius: "50%", transform: "rotate(-15deg)" }} />
-            </div>
-          ))}
+        <div className="max-w-md mx-auto px-5 py-4 text-center flex flex-col items-center w-full min-h-full justify-center" data-testid="results">
+          <p className="text-sm font-black" style={{ color: "#1f4fa3" }}>{songTitle}</p>
 
-          {/* Falling carrots — interactive */}
-          {[
-            { left: "7%",  size: 20, duration: "7.5s", delay: "1s",   rotate: 20 },
-            { left: "28%", size: 16, duration: "6s",   delay: "3s",   rotate: -15 },
-            { left: "50%", size: 18, duration: "8s",   delay: "2s",   rotate: 30 },
-            { left: "68%", size: 14, duration: "7s",   delay: "4.5s", rotate: -25 },
-            { left: "82%", size: 20, duration: "6.5s", delay: "0.5s", rotate: 10 },
-            { left: "38%", size: 16, duration: "7.2s", delay: "3.8s", rotate: -20 },
-            { left: "90%", size: 18, duration: "8.5s", delay: "1.5s", rotate: 35 },
-          ].map((c, i) => (
-            <div key={`end-carrot-${i}`} onClick={playCarrotSound} onMouseEnter={playCarrotSound} style={{
-              position: "absolute",
-              left: c.left,
-              top: "-50px",
-              fontSize: `${c.size}px`,
-              animation: `endCarrotFall ${c.duration} ${c.delay} ease-in infinite`,
-              ["--r" as any]: `${c.rotate}deg`,
-              cursor: "pointer",
-              filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.1))",
-            }}>🥕</div>
-          ))}
-        </div>
-
-        {/* Rainbow ribbon header */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 pointer-events-none" style={{ background: "linear-gradient(90deg, #fbbf24, #4a7cdb, #3b82f6, #06b6d4, #34d399)" }} />
-
-        <div className="max-w-md mx-auto px-4 py-2 text-center relative z-10 flex flex-col items-center w-full overflow-hidden" style={{ maxHeight: "100dvh" }}>
-
-          {/* Song title pill */}
-          <div className="mb-2 px-4 py-1 rounded-full text-xs font-black tracking-wider uppercase" style={{ background: "rgba(255,255,255,0.6)", border: "1px solid rgba(74,124,219,0.25)", color: "#4a7cdb" }}>
-            {songTitle}
+          <div className="relative w-28 h-28 flex-shrink-0 mt-2">
+            <Image src="/images/trophy.png" alt="" width={224} height={224} className="w-full h-full object-contain" />
+            <span className="absolute top-[18%] inset-x-0 text-4xl font-black" style={{ color: "#1a1a1a" }} aria-label={`Grade ${grade}`}>{grade}</span>
           </div>
+          <h1 className="text-2xl font-black mt-1 text-gray-900">
+            {/^[AB]/.test(grade) ? "¡Excelente!" : /^[CD]/.test(grade) ? "¡Bien hecho!" : "Good start. Try it slower?"}
+          </h1>
 
-          {/* Trophy centered */}
-          <div className="relative w-24 h-24 md:w-32 md:h-32 flex-shrink-0 mx-auto" style={{ animation: "bunnyBounce 2s ease-in-out infinite" }}>
-            <Image
-              src="/images/trophy.png"
-              alt="Trophy"
-              width={224}
-              height={224}
-              className="w-full h-full object-contain drop-shadow-[0_0_30px_rgba(234,179,8,0.6)]"
-            />
-            {/* Grade overlaid inside the trophy cup */}
-            <div className="absolute top-[18%] left-1/2 -translate-x-1/2 flex items-center justify-center">
-              <span className="text-4xl md:text-5xl font-black drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]" style={{ color: "#1a1a1a", textShadow: "0 1px 2px rgba(255,255,255,0.4)" }}>
-                {grade}
-              </span>
-            </div>
-          </div>
-
-          {/* WINNER text below the trophy so it's readable */}
-          <div className="mb-2 mt-1">
-            <span className="text-base md:text-lg font-black text-yellow-900 tracking-wider uppercase" style={{ textShadow: "0 1px 1px rgba(255,255,255,0.3)" }}>
-              WINNER
-            </span>
-          </div>
-
-          {/* Encouraging message for F grade */}
-          {grade === "F" && (
-            <p className="text-center text-sm font-black mb-1" style={{ color: "#4a7cdb" }}>You'll get there! 💪</p>
-          )}
-
-          {/* Score row — Taps / Recall / Flow */}
-          {(() => {
-            const recallSum = recallScores.reduce((s, r) => s + r.score, 0)
-            const recallMax = recallScores.reduce((s, r) => s + r.max, 0)
-            // Tapping max: total notes × points per perfect hit (active pointer's coin multiplier)
-            const tappingMax = notesRef.current.length * Math.max(1, Math.round(getPointer(activePointer).gameplayModifier.coinMultiplier))
-            const cell = (
-              key: string,
-              emoji: string,
-              label: string,
-              value: React.ReactNode,
-            ) => (
-              <div key={key} className="flex-1 flex flex-col items-center justify-center rounded-2xl px-2 py-3" style={{ background: "rgba(255,255,255,0.6)", border: "1.5px solid rgba(74,124,219,0.2)" }}>
-                <span className="text-lg leading-none">{emoji}</span>
-                <span className="text-gray-500 text-[10px] font-bold uppercase tracking-wider mt-1">{label}</span>
-                <span className="font-black text-gray-800 text-lg leading-tight">{value}</span>
+          <div className="w-full mt-3 flex gap-2">
+            {([["Words hit", `${totalHits} of ${notesRef.current.length}`], ["Best streak", maxCombo], ["Coins", `+${score}`]] as const).map(([label, value]) => (
+              <div key={label} className="flex-1 rounded-2xl px-1 py-2.5" style={{ background: "rgba(255,255,255,0.7)" }}>
+                <div className="font-black text-gray-900 text-lg leading-tight tabular-nums">{value}</div>
+                <div className="text-gray-700 text-[13px] font-semibold">{label}</div>
               </div>
-            )
-            return (
-              <>
-                {/* Taps / Recall / Flow — one row, three cells */}
-                <div className="w-full mb-4 flex gap-2">
-                  {cell("taps", "💰", "Taps", tappingMax > 0 ? `${score}/${tappingMax}` : score)}
-                  {recallScores.length > 0 && cell("recall", "🐰", "Recall", `${recallSum}/${recallMax}`)}
-                  {cell("flow", "🔥", "Flow", maxCombo)}
-                </div>
-              </>
-            )
-          })()}
+            ))}
+          </div>
 
-          <div className="space-y-2 w-full mb-2">
-            {/* Play Again */}
-            <button
-              onClick={resetGame}
-              className="w-full py-3 rounded-full font-black text-base text-white transition-all active:scale-95 flex items-center justify-center gap-2"
-              style={{ background: "#4a7cdb", boxShadow: "0 4px 14px rgba(74,124,219,0.35)" }}
-            >
-              <span style={{ display: "inline-block", animation: "btnBounce 0.7s ease-in-out infinite" }}>🥕</span> Play Again!
-            </button>
-
-            {/* Challenge a Friend */}
-            <button
-              onClick={handleChallenge}
-              className="w-full py-3 rounded-full font-black text-base text-white transition-all active:scale-95 flex items-center justify-center gap-2"
-              style={linkCopied
-                ? { background: "#16a34a", boxShadow: "0 4px 14px rgba(22,163,74,0.35)" }
-                : { background: "#4a7cdb", boxShadow: "0 4px 14px rgba(74,124,219,0.35)" }
-              }
-            >
-              <span style={{ display: "inline-block", animation: "btnBounce 0.9s ease-in-out infinite 0.3s" }}>{linkCopied ? "✅" : "⚔️"}</span>
-              {linkCopied ? "Link Copied!" : "Challenge a Friend"}
-            </button>
-            <p className="text-center text-xs font-bold -mt-1" style={{ color: "#000000" }}>Win and earn 2x points!</p>
-
-            {/* Back / Next Song row */}
-            <div className="flex gap-2 w-full">
-              <button
-                onClick={onBack}
-                className="flex-1 py-3 rounded-full font-bold text-gray-600 text-sm transition-all active:scale-95"
-                style={{ background: "rgba(255,255,255,0.6)", border: "1.5px solid rgba(74,124,219,0.25)" }}
-              >
-                ← Songs
-              </button>
-              {onNextSong && (
-                <button
-                  onClick={onNextSong}
-                  className="flex-1 py-3 rounded-full font-black text-white text-sm transition-all active:scale-95"
-                  style={{ background: "#4a7cdb", boxShadow: "0 4px 14px rgba(74,124,219,0.35)" }}
-                >
-                  Next Song →
-                </button>
+          {onRecallCoins && hasRecall(songNumber) && recall !== "hidden" && recall !== "open" && (
+            <div className="w-full mt-4 rounded-2xl bg-white p-4 text-left" data-testid="recall-offer">
+              {recall === "offer" ? (
+                <>
+                  <p className="font-black text-gray-900">Remember the words?</p>
+                  <p className="text-sm text-gray-700">5 quick questions, about 1 minute</p>
+                  <div className="flex items-center gap-1 mt-2">
+                    <button onClick={() => setRecall("open")} className="min-h-[44px] px-6 rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Try it</button>
+                    <button onClick={() => { saveForLater(songNumber); setRecall("later") }} className="min-h-[44px] px-4 font-bold text-gray-700">Later</button>
+                    <button onClick={() => setRecall("hidden")} className="min-h-[44px] px-4 font-bold text-gray-700">Skip</button>
+                  </div>
+                </>
+              ) : (
+                <p className="font-bold text-gray-900">{recall === "later" ? "Saved in My words for later." : `You remembered ${recall.correct} of ${recall.asked}. Saved in My words.`}</p>
               )}
             </div>
-          </div>
+          )}
 
-          {/* Super Bunny below buttons */}
-          <div className="relative flex flex-col items-center">
-            <div className="relative w-14 h-14 md:w-20 md:h-20">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/me-bunny.svg"
-                alt="HablaBeat Bunny"
-                className="w-full h-full object-contain"
-              />
+          <div className="w-full mt-4 space-y-2">
+            {onNextSong && (
+              <button onClick={onNextSong} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Next song</button>
+            )}
+            <div className="flex gap-2">
+              <button onClick={resetGame} className="flex-1 min-h-[48px] rounded-full font-black bg-white text-gray-900 active:scale-95 transition-transform">Play again</button>
+              <button onClick={onBack} className="flex-1 min-h-[48px] rounded-full font-black bg-white text-gray-900 active:scale-95 transition-transform">Songs</button>
             </div>
-            <p className="text-gray-700 text-xs italic mt-1">
-              {showTranslations ? "Blue Bunny celebrates your victory!" : "¡Conejito Azul celebra tu victoria!"}
-            </p>
+            <button onClick={handleChallenge} className="w-full min-h-[48px] rounded-full font-bold active:scale-95 transition-transform" style={{ color: "#1f4fa3" }}>
+              {linkCopied ? "Challenge ready to send" : "Challenge a friend"}
+            </button>
           </div>
         </div>
 
-        {/* End screen animations */}
-        <style jsx>{`
-          @keyframes endCoinFall {
-            0% { transform: translateY(30vh) scale(0.8); opacity: 0; }
-            10% { opacity: 0; }
-            15% { opacity: 0.85; transform: translateY(40vh) scale(1); }
-            60% { opacity: 0.8; transform: translateY(70vh) scale(1.02); }
-            90% { opacity: 0.5; }
-            100% { transform: translateY(115vh) scale(0.95); opacity: 0; }
-          }
-          @keyframes endCarrotFall {
-            0% { transform: translateY(25vh) rotate(var(--r)) scale(0.8); opacity: 0; }
-            10% { opacity: 0; }
-            15% { opacity: 0.85; transform: translateY(35vh) rotate(var(--r)) scale(1); }
-            60% { opacity: 0.8; transform: translateY(65vh) rotate(calc(var(--r) + 180deg)) scale(1); }
-            90% { opacity: 0.5; }
-            100% { transform: translateY(115vh) rotate(calc(var(--r) + 360deg)) scale(0.9); opacity: 0; }
-          }
-          @keyframes bunnyBounce {
-            0%, 100% { transform: translateY(0) scale(1); }
-            25% { transform: translateY(-12px) scale(1.03); }
-            50% { transform: translateY(0) scale(1); }
-            75% { transform: translateY(-8px) scale(1.02); }
-          }
-          @keyframes btnBounce {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-3px); }
-          }
-        `}</style>
+        {recall === "open" && (
+          <RecallTest title={songTitle} song={songNumber} onCoins={onRecallCoins}
+            onClose={(r) => setRecall(r.finished ? r : r.asked > 0 ? "later" : "offer")} />
+        )}
       </div>
     )
   }
@@ -2162,7 +1975,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
 
   // Theme backgrounds
   const THEME_BG: Record<string, string> = {
-    "theme-default":  `url(/images/backgrounds/song-${songNumber}.jpg) center/cover no-repeat fixed`,
+    "theme-default":  `url(/images/backgrounds/song-${songNumber}.webp) center/cover no-repeat fixed`,
     "theme-galaxy":   "linear-gradient(135deg, #0f0520 0%, #1e1b4b 50%, #312e81 100%)",
     "theme-cyber":    "linear-gradient(135deg, #0a0a1a 0%, #001a33 50%, #003355 100%)",
     "theme-sunset":   "linear-gradient(135deg, #ff6b35 0%, #f7c59f 40%, #ffe0cc 100%)",
@@ -2179,22 +1992,27 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   const gameBg = THEME_BG[activeTheme] ?? THEME_BG["theme-default"]
 
   return (
-    <div className="h-[100dvh] text-white relative" style={{ background: gameBg, backgroundColor: "#1a0a2e" }}>
+    <div className="fixed inset-0 safe-screen text-white" style={{ background: gameBg, backgroundColor: "#1a0a2e" }}>
       {/* Gamepad debug overlay — moved to top bar next to gear button on desktop */}
-      {/* Simple pause indicator (no loadout) */}
       {isPaused && !showLoadout && tutorialStep >= 5 && (
-        <div className="absolute inset-0 z-[998] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.6)" }} onClick={togglePause}>
-          <div className="text-center" onClick={e => e.stopPropagation()}>
-            <div className="text-6xl mb-3">⏸️</div>
-            <p className="text-white text-2xl font-black">Paused</p>
-            <p className="text-white/60 mt-1 text-sm mb-4">Tap outside to resume</p>
-          </div>
+        <div className="absolute inset-0 z-[998] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.65)" }} data-testid="pause-sheet">
+          {countdown > 0 ? (
+            <p className="text-8xl font-black tabular-nums" aria-live="assertive">{countdown}</p>
+          ) : (
+            <div role="dialog" aria-modal="true" aria-label="Paused" className="w-full max-w-xs mx-6 rounded-3xl p-5 text-center" style={{ background: "#0f172a" }}>
+              <p className="text-2xl font-black mb-4">Paused</p>
+              <button onClick={resumeSong} className="w-full min-h-[52px] rounded-full font-black active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Resume</button>
+              <button onClick={resetGame} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Start over</button>
+              <button onClick={() => setShowLoadout(true)} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Speed and arrows</button>
+              <button onClick={onBack} className="w-full min-h-[48px] mt-2 rounded-full font-bold text-white/80">Quit song</button>
+            </div>
+          )}
         </div>
       )}
 
       {/* Loadout overlay — shown when gear button tapped */}
       {showLoadout && (
-        <div className="absolute inset-0 z-[999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)" }} onClick={() => { setShowLoadout(false); togglePause() }}>
+        <div className="absolute inset-0 z-[999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)" }} onClick={() => { setShowLoadout(false); resumeSong() }}>
           <div
             className="w-full max-w-md flex flex-col rounded-3xl overflow-hidden mx-4"
             style={{
@@ -2209,7 +2027,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
             <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
               <p className="text-white text-xl font-black">⚙️ Settings</p>
               <button
-                onClick={() => { setShowLoadout(false); togglePause() }}
+                onClick={() => { setShowLoadout(false); resumeSong() }}
                 className="px-4 py-2 rounded-full font-black text-white text-sm active:scale-90 transition-all"
                 style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)", boxShadow: "0 4px 14px rgba(34,197,94,0.4)" }}
               >▶ Resume</button>
@@ -2269,10 +2087,10 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
 
       {/* Encouragement overlay - centered on screen for maximum impact */}
       {encouragement && (
-        <div className="absolute inset-0 flex flex-col items-center pointer-events-none z-40" style={{ paddingTop: "3%" }}>
+        <div className="absolute inset-x-0 flex flex-col items-center pointer-events-none z-40" style={{ top: "calc(env(safe-area-inset-top) + 56px)" }}>
           {/* English translation above */}
           <div
-            className="text-white/70 text-lg md:text-2xl lg:text-3xl font-bold"
+            className="text-white text-base md:text-2xl font-bold"
             style={{
               textShadow: "2px 2px 4px rgba(0,0,0,0.9)",
               animation: "streakBannerIn 0.4s ease-out",
@@ -2284,7 +2102,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
           </div>
           {/* Spanish phrase */}
           <div
-            className={`${encouragement.color} text-5xl md:text-7xl lg:text-8xl font-black px-8 py-2`}
+            className={`${encouragement.color} text-3xl md:text-6xl font-black px-6 text-center`}
             style={{
               textShadow: "3px 3px 6px rgba(0,0,0,0.9), 0 0 30px currentColor, 0 0 60px currentColor",
               animation: "streakBannerIn 0.5s ease-out, streakGlow 1.5s ease-in-out 0.5s infinite, streakShake 0.6s ease-in-out 0.5s",
@@ -2294,29 +2112,23 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
           >
             {encouragement.text}
           </div>
-          {/* Combo number below the text */}
-          <div style={{ animation: "streakBannerIn 0.6s ease-out 0.15s both", marginTop: "4px" }}>
-            <div className="text-white/80 text-xl md:text-2xl font-black text-center" style={{ letterSpacing: "0.2em", fontFamily: "'Impact','Arial Black',sans-serif" }}>
-              🔥 {combo} COMBO 🔥
-            </div>
-          </div>
         </div>
       )}
 
       <div className="max-w-lg md:max-w-none mx-auto h-full flex flex-col">
         {/* Top bar: back arrow + country + loadout button */}
         <div className="flex items-center justify-between p-1 px-2 flex-shrink-0">
-          <button onClick={onBack} className="text-white bg-black/40 rounded-full p-1.5 active:scale-90 transition-all">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <button onClick={tutorialStep < 5 ? onBack : pauseSong} aria-label={tutorialStep < 5 ? "Back to songs" : "Pause"} className="text-white bg-black/50 rounded-full w-11 h-11 flex items-center justify-center active:scale-90 transition-all">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
           </button>
           {/* Country name */}
-          <div className="px-3 py-1 rounded-full text-xs font-bold text-white/70" style={{ background: "rgba(0,0,0,0.4)" }}>
+          <div className="px-3 py-1 rounded-full text-sm font-bold text-white" style={{ background: "rgba(0,0,0,0.55)" }}>
             {({1:"Mexico",2:"Mexico",3:"Mexico",4:"Guatemala",5:"Guatemala",6:"El Salvador",7:"El Salvador",8:"Honduras",9:"Honduras",10:"Honduras",11:"Nicaragua",12:"Nicaragua",13:"Nicaragua",14:"Costa Rica",15:"Costa Rica",16:"Panama",17:"Panama",18:"Puerto Rico",19:"Puerto Rico",20:"Dominican Republic",21:"Cuba",22:"Cuba",23:"Cuba",24:"Colombia",25:"Colombia",26:"Colombia",27:"Colombia",28:"Venezuela",29:"Venezuela",30:"Venezuela",31:"Ecuador",32:"Ecuador",33:"Ecuador",34:"Peru",35:"Peru",36:"Peru",37:"Peru",38:"Bolivia",39:"Bolivia",40:"Bolivia",41:"Paraguay",42:"Paraguay",43:"Uruguay",44:"Uruguay",45:"Chile",46:"Chile",47:"Argentina",48:"Argentina",49:"Argentina",50:"Argentina"} as Record<number,string>)[songNumber] ?? "Latin America"}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${tutorialStep < 5 ? "invisible" : ""}`}>
             {/* Gamepad status — desktop only */}
             <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono text-xs" style={{
               background: "rgba(0,0,0,0.7)",
@@ -2328,8 +2140,9 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
             </div>
             {/* Gear button — tap to open loadout panel */}
             <button
-              onClick={() => { setShowLoadout(true); if (!isPaused) togglePause() }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full font-black text-white text-sm active:scale-90 transition-all"
+              onClick={() => { setShowLoadout(true); pauseSong() }}
+              aria-label="Speed and arrows"
+              className="flex items-center gap-1.5 px-3 min-h-[44px] rounded-full font-black text-white text-sm active:scale-90 transition-all"
               style={{
                 background: "linear-gradient(135deg, rgba(168,85,247,0.85), rgba(99,102,241,0.85))",
                 border: "1.5px solid rgba(255,255,255,0.4)",
@@ -2416,7 +2229,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
           />
 
           {/* Flow counter centered behind bubbles — intensifies with combo */}
-          {combo >= 2 && (() => {
+          {combo >= 5 && !encouragement && (() => {
             const tier = combo >= 30 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0
             const numColor = [
               "rgba(255,255,255,0.40)",  // 2-4: calm white
@@ -2448,7 +2261,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                   transition: "transform 0.4s ease",
                   animation: tier >= 3 ? "flowPulse 0.8s ease-in-out infinite" : "none",
                 }}>
-                  <div className="text-8xl md:text-9xl font-black" style={{
+                  <div className="text-6xl md:text-9xl font-black" style={{
                     color: numColor,
                     textShadow: glow,
                     fontFamily: "'Impact', 'Arial Black', sans-serif",
@@ -2457,7 +2270,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                   }}>
                     {combo}
                   </div>
-                  <div className="text-2xl md:text-3xl font-black -mt-3 tracking-[0.3em] uppercase" style={{
+                  <div className="text-lg md:text-3xl font-black -mt-1 tracking-[0.3em] uppercase" style={{
                     color: labelColor,
                     textShadow: `0 0 30px ${labelColor}, 0 2px 4px rgba(0,0,0,0.5)`,
                     fontFamily: "'Impact', 'Arial Black', sans-serif",
@@ -2470,28 +2283,25 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
             )
           })()}
 
+          <div ref={readyRef} className="absolute inset-x-0 top-[38%] text-center text-xl font-black pointer-events-none z-[6]" style={{ textShadow: "0 2px 6px rgba(0,0,0,.9)" }} />
+
           {/* Falling notes rendered here */}
           <div ref={fallingRef} className="absolute inset-0 pointer-events-none" style={{ transformStyle: "preserve-3d" }} />
 
           {/* Tutorial overlay — shown at start before song plays */}
           {tutorialStep < 5 && (() => {
-            const TUT_COLORS = ["#22c55e", "#ef4444", "#facc15", "#a855f7"]
-            const TUT_WORDS = ["LEFT", "RIGHT", "UP", "DOWN"]
-            const TUT_SPANISH = ["Izquierda", "Derecha", "Arriba", "Abajo"]
+            const TUT_COLORS = [0, 1, 2, 3].map((l) => LANE_HEX[l])
+            const TUT_WORDS = ["LEFT", "DOWN", "UP", "RIGHT"]
+            const TUT_SPANISH = ["Izquierda", "Abajo", "Arriba", "Derecha"]
             const currentLane = tutorialStep < 4 ? tutorialLanes[tutorialStep] : -1
             const currentLabel = tutorialStep < 4 ? tutorialLabels[tutorialStep] : ""
             return (
               <div className="absolute inset-0 z-[50]"
                 onTouchStart={(e) => {
                   if (tutorialStep >= 4) return
-                  const x = e.touches[0].clientX
-                  const y = e.touches[0].clientY
-                  const w = window.innerWidth
-                  const h = window.innerHeight
-                  // Only accept taps in the bottom hit zone (bottom 20% of screen)
-                  if (y < h * 0.80) return
-                  const lane = x < w * 0.25 ? 0 : x < w * 0.5 ? 1 : x < w * 0.75 ? 2 : 3
-                  handleTutorialHit(lane)
+                  if ((e.target as HTMLElement).closest("button")) return
+                  // In a song a tap anywhere counts, so it does here too.
+                  handleTutorialHit(tutorialLanes[tutorialStep])
                 }}
               >
                 {tutorialComplete ? (
@@ -2506,17 +2316,13 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                 ) : (
                   <>
                     {/* Instruction text — top center with background pill */}
-                    <div className="absolute top-6 left-1/2 -translate-x-1/2 text-center z-[60] px-6 py-4 rounded-2xl" style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)", maxWidth: "90vw" }}>
-                      <p className="text-white text-lg md:text-xl font-black mb-1" style={{ textShadow: "0 2px 6px rgba(0,0,0,0.5)" }}>
-                        🎯 Let&apos;s practice!
+                    <div className="absolute top-4 inset-x-4 mx-auto max-w-sm text-center z-[60] px-5 py-4 rounded-2xl" style={{ background: "rgba(15,23,42,0.88)" }}>
+                      <p className="text-white text-lg font-black">
+                        <span className="md:hidden">Tap when the word reaches the line.</span>
+                        <span className="hidden md:inline">Press <span style={{ color: TUT_COLORS[currentLane] }}>{currentLabel}</span> when the word reaches the line.</span>
                       </p>
-                      <p className="text-white/80 text-sm md:text-base font-semibold mb-3">
-                        Press the matching arrow key when it reaches the bottom line.<br />
-                        <span className="text-white/60 text-xs">(or tap the correct lane on mobile)</span>
-                      </p>
-                      <p className="text-xl md:text-2xl font-black" style={{ color: TUT_COLORS[currentLane] || "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)" }}>
-                        Press {currentLabel}
-                      </p>
+                      <p className="text-white/80 text-base md:hidden">You can tap anywhere on the screen.</p>
+                      <button onClick={finishTutorial} className="mt-1 min-h-[44px] px-5 font-bold text-white underline underline-offset-4">Skip</button>
                     </div>
 
                     {/* Highlighted hit zone rectangle — shows user where to aim */}
@@ -2530,7 +2336,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                       animation: "tutorialZonePulse 1.5s ease-in-out infinite",
                     }}>
                       <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full px-3 py-1 rounded-t-lg text-xs font-bold text-white/80" style={{ background: "rgba(0,0,0,0.5)" }}>
-                        ▼ Hit here ▼
+                        Tap here
                       </div>
                     </div>
 
@@ -2558,7 +2364,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
 
                     {/* Progress dots — above the hit zone */}
                     <div className="absolute flex gap-3 z-[60]" style={{ bottom: "17%", left: "50%", transform: "translateX(-50%)" }}>
-                      {[0, 1, 2, 3].map((i) => (
+                      {(isMobile ? [0, 1] : [0, 1, 2, 3]).map((i) => (
                         <div key={i} className="w-3 h-3 rounded-full transition-all" style={{
                           background: i < tutorialStep ? "#22c55e" : i === tutorialStep ? TUT_COLORS[tutorialLanes[i]] : "rgba(255,255,255,0.2)",
                           boxShadow: i === tutorialStep ? `0 0 10px ${TUT_COLORS[tutorialLanes[i]]}` : "none",
@@ -2588,13 +2394,13 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
         </div>
 
         {/* Bottom bar: Bank, Pause, Time, Best - fatter with larger icons */}
-        <div className="flex justify-between items-center bg-black/70 px-4 py-3 flex-shrink-0">
+        <div className="flex justify-between items-center bg-black/70 px-4 py-2 flex-shrink-0">
           <div className="flex items-center gap-1">
             <span className="text-2xl">💰</span>
             <span className="font-bold text-yellow-300 text-xl md:text-2xl">{score}</span>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={togglePause} className="bg-white/10 rounded-full p-2 active:scale-90 transition-all">
+            <button onClick={togglePause} disabled={tutorialStep < 5} aria-label={isPaused ? "Resume" : "Pause"} className="bg-white/10 rounded-full w-11 h-11 flex items-center justify-center disabled:opacity-0 active:scale-90 transition-all">
               {isPaused ? <Play className="h-5 w-5 text-white" /> : <Pause className="h-5 w-5 text-white" />}
             </button>
             <div className="text-base text-white/70 font-mono">

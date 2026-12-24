@@ -365,7 +365,7 @@ export default function LunaRunner({
           mistakes <= 4 ? "#facc15" :
                           "#ef4444"
         return (
-          <div className="absolute left-0 right-0 top-0 px-3 pt-2 pointer-events-none">
+          <div className="absolute left-0 right-0 px-3 pt-2 pointer-events-none" style={{ top: "env(safe-area-inset-top)" }}>
             <div className="h-3 rounded-full overflow-hidden w-full" style={{
               background: "rgba(15,23,42,0.55)",
               boxShadow: "inset 0 1px 2px rgba(0,0,0,0.35)",
@@ -388,7 +388,7 @@ export default function LunaRunner({
       <div
         className="absolute left-0 right-0 px-3 flex items-center justify-between text-white font-black"
         style={{
-          top: 22,
+          top: "calc(env(safe-area-inset-top) + 22px)",
           fontSize: 13,
           letterSpacing: 0.5,
           textShadow: "0 1px 3px rgba(0,0,0,0.55)",
@@ -403,8 +403,8 @@ export default function LunaRunner({
       {/* Back — top left, below the new HUD rows */}
       <button
         onClick={(e) => { e.stopPropagation(); onClose() }}
-        className="absolute top-12 left-3 w-9 h-9 rounded-full flex items-center justify-center text-white"
-        style={{ background: "rgba(15,23,42,0.6)" }}
+        className="absolute left-3 w-11 h-11 rounded-full flex items-center justify-center text-white"
+        style={{ background: "rgba(15,23,42,0.6)", top: "calc(env(safe-area-inset-top) + 48px)" }}
         aria-label="Back"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

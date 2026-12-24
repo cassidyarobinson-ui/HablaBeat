@@ -49,8 +49,31 @@ done
 # The app opens straight into the game, so the game becomes the index page.
 cp app/play/page.tsx app/page.tsx
 
+node scripts/song-manifest.mjs
+
 echo "[build-ios] Running Next.js static export…"
 CAPACITOR_BUILD=true next build
+
+# Keep the app small: only the starter songs ship inside it. Other songs download
+# on first tap, videos stream, and website-only files stay on the website.
+echo "[build-ios] Trimming files the app doesn't need…"
+STARTERS=" $(node -p 'require("./lib/songs/manifest.json").bundled.join(" ")') "
+for F in out/audio/song-*.m4a; do
+  N="${F##*song-}"; N="${N%.m4a}"
+  [[ "$STARTERS" == *" $N "* ]] || rm -f "$F"
+done
+rm -rf out/videos out/coin-preview.html out/placeholder* out/images/trophy.jpg \
+  out/images/super-bunny.png out/images/super-bunny-*.{gif,png,webp,jpg} \
+  out/images/luna-dog.png out/images/serape-bg.jpg out/images/americas-map.* out/images/americas-real-map.png
+if [ -d out/landing ]; then find out/landing -type f ! -name logo.webp ! -name me-bunny.svg -delete; fi
+
+SIZE_MB=$(du -sm out | cut -f1)
+echo "[build-ios] Web files: ${SIZE_MB} MB"
+if [ "$SIZE_MB" -gt "${MAX_APP_MB:-30}" ]; then
+  echo "[build-ios] Stopped: that is over the ${MAX_APP_MB:-30} MB limit. Something large slipped in:" >&2
+  find out -type f -size +1M -exec du -h {} + | sort -rh | head >&2
+  exit 1
+fi
 
 echo "[build-ios] Syncing to iOS project…"
 npx cap sync ios

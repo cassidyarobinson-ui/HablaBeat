@@ -9,7 +9,8 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   ios: {
-    contentInset: 'automatic',
+    // The page handles the notch and home bar itself (see .safe-screen in globals.css).
+    contentInset: 'never',
     preferredContentMode: 'mobile',
     allowsLinkPreview: false,
   },

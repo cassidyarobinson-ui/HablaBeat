@@ -2,12 +2,15 @@
 // Silently swallow failures so unauthenticated users aren't disrupted —
 // localStorage remains the source of truth for gameplay UI state.
 
+import { Capacitor } from "@capacitor/core"
+
 function activityIdFor(songNumber: number, mode: "play" | "practice") {
   return `song-${songNumber}-${mode}`
 }
 
 function safeFetch(url: string, init?: RequestInit) {
-  if (typeof window === "undefined") return Promise.resolve()
+  // The app has no accounts or server routes; these calls only exist on the website.
+  if (typeof window === "undefined" || Capacitor.isNativePlatform()) return Promise.resolve()
   return fetch(url, {
     ...init,
     credentials: "include",
