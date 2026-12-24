@@ -40,7 +40,6 @@ type Props = {
   onExplorer: () => void
   onFavorite: (song: number) => void
   onBunny: (at: { x: number; y: number }) => void
-  onMap: () => void
   /** This section's flashcards. */
   cards: React.ReactNode
   onPad: () => void
@@ -119,7 +118,6 @@ export default function ExploreView(p: Props) {
               <h1 className="text-3xl font-black uppercase leading-none tracking-tight">{stop.country}</h1>
               <p className="mt-1.5 text-lg font-semibold">{stop.flag} Stop {index + 1}: {stop.place}</p>
             </div>
-            <button onClick={p.onMap} className="absolute bottom-4 left-4 flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 font-extrabold active:scale-95 transition-transform" style={{ boxShadow: "0 2px 8px rgba(15,23,42,.2)" }}><span aria-hidden>🗺️</span> Map</button>
             {!p.bunnyHidden && (
               <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
