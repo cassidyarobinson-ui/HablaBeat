@@ -47,6 +47,19 @@ export const BEATS = [
   },
 ] as const
 
+// ── DANCE PAD ──────────────────────────────────────────────────────────────
+export const DANCE = {
+  title: "Dance it on your TV",
+  body: "Got a dance pad? Put HablaBeat on the big screen and hit the arrows with your feet.",
+  screen: { src: "/landing/screen-tv.webp", alt: "HablaBeat on a wide screen: the words frutilla and crujiente falling toward four arrows" },
+  steps: [
+    "Plug a USB dance pad into your computer.",
+    "Connect your computer to the TV with an HDMI cable.",
+    "Open hablabeat.com/play, pick a song and step to the beat.",
+  ],
+  note: "Works with pads your computer sees as a game controller or a keyboard.",
+}
+
 // ── SONG CARDS ─────────────────────────────────────────────────────────────
 // `genre` is optional and only shows when set. Fill in the rest with each song's style.
 export const SONGS: { n: number; title: string; genre?: string; level: string; theme: string }[] = [
