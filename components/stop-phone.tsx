@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { Fragment, useEffect, useRef } from "react"
 import { BAR_ROOM } from "./bottom-nav"
 import Bunny from "./bunny"
 import DownloadIcon from "./download-icon"
@@ -94,7 +94,7 @@ export default function StopPhone(p: ExploreProps) {
               <li>
                 <button onClick={p.onExplorer} className="relative flex min-h-[44px] items-center gap-1.5 text-left active:scale-[.98] transition-transform">
                   <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg" style={{ background: "#dbeafe" }}>🌍</span>
-                  <span className="rounded-2xl px-3 py-1 font-semibold leading-tight" style={{ background: NAME }}>{stop.place}<span className="sr-only">, bonus game</span></span>
+                  <span className="rounded-2xl px-3 py-1 font-semibold leading-tight" style={{ background: NAME }}>{stop.place} <span aria-hidden>🏞️</span><span className="sr-only">, bonus game</span></span>
                 </button>
               </li>
             </ol>
@@ -123,17 +123,17 @@ export default function StopPhone(p: ExploreProps) {
           <h2 id="tour" className="rounded-full px-3 py-1 text-sm font-bold" style={{ background: NAME }}>Your Americas Tour</h2>
           <button onClick={p.onMap} className="flex min-h-[44px] items-center text-sm font-semibold"><span className="rounded-full px-3 py-1" style={{ background: NAME }}>See all {p.stops.length} <span aria-hidden>→</span></span></button>
         </div>
-        <nav aria-label="Your route" ref={tour} className="relative flex gap-3 overflow-x-auto px-4 pb-1" style={{ scrollbarWidth: "none" }}>
+        <nav aria-label="Your route" ref={tour} className="relative flex overflow-x-auto px-4 pb-1" style={{ scrollbarWidth: "none" }}>
           {p.stops.map((s, i) => (
-            <button key={s.id} onClick={() => p.onStop(i, null)} aria-current={i === p.index ? "true" : undefined}
-              className="relative h-[116px] w-[148px] shrink-0 overflow-hidden rounded-2xl text-left active:scale-95 transition-transform [@media(max-height:700px)]:h-[80px]" style={{ border: i === p.index ? `3px solid ${BLUE}` : "1px solid #cbd5e1" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/images/backgrounds/song-${s.songs[0].number}.webp`} alt="" loading="lazy" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
-              <span className="absolute inset-x-0 top-0 px-2.5 py-1.5" style={{ background: "rgba(255,255,255,.84)" }}>
-                <span className="block truncate text-sm font-bold leading-tight">{s.country}</span>
-                <span className="block truncate text-xs text-slate-700">{s.topic} · {s.songs.length} {s.songs.length === 1 ? "song" : "songs"}</span>
-              </span>
-            </button>
+            <Fragment key={s.id}>
+              {i > 0 && <span aria-hidden className="w-5 shrink-0 self-center text-center text-sm font-bold leading-none text-white" style={{ textShadow: "0 0 3px rgba(15,23,42,.8)" }}>•••</span>}
+              <button onClick={() => p.onStop(i, null)} aria-current={i === p.index ? "true" : undefined}
+                className="flex min-w-[92px] shrink-0 flex-col items-start rounded-2xl px-3 py-2.5 text-left active:scale-95 transition-transform [@media(max-height:700px)]:py-1.5" style={i === p.index ? { background: "#e6f1fd", border: `2px solid ${BLUE}` } : { background: NAME, border: "2px solid transparent" }}>
+                <span aria-hidden className="text-[26px] leading-none [@media(max-height:700px)]:text-xl">{s.flag}</span>
+                <span className="mt-1.5 whitespace-nowrap text-sm font-bold leading-tight [@media(max-height:700px)]:mt-0.5">{s.country}</span>
+                <span className="mt-1 whitespace-nowrap text-xs leading-snug text-slate-700 [@media(max-height:700px)]:mt-0">{s.topic} ·<br />{s.songs.length} {s.songs.length === 1 ? "song" : "songs"}</span>
+              </button>
+            </Fragment>
           ))}
         </nav>
       </section>
