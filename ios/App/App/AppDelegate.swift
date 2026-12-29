@@ -56,11 +56,23 @@ class MainViewController: CAPBridgeViewController {
         #if targetEnvironment(simulator)
         // The test build says a word, so the build can check that the voice works.
         voiceNote("added")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            self?.bridge?.webView?.callAsyncJavaScript("await Capacitor.nativePromise('Speak', 'speak', { text: 'hola', rate: 0.85 }); return 'ok'", in: nil, in: .page) { voiceNote("asked: \($0)") }
-        }
+        testVoice(after: 0)
         #endif
     }
+
+    #if targetEnvironment(simulator)
+    /// Waits for the page to open, then says a word through it, the way a flashcard does.
+    private func testVoice(after seconds: Int) {
+        guard seconds < 90 else { return voiceNote("the page never opened: \(bridge?.webView?.url?.absoluteString ?? "no address")") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.bridge?.webView?.evaluateJavaScript("!!window.Capacitor && document.body.innerText.length > 40") { ready, _ in
+                guard ready as? Bool == true else { self?.testVoice(after: seconds + 3); return }
+                voiceNote("page open after \(seconds + 3)s")
+                self?.bridge?.webView?.callAsyncJavaScript("await Capacitor.nativePromise('Speak', 'speak', { text: 'hola', rate: 0.85 }); return 'ok'", in: nil, in: .page) { voiceNote("asked: \($0)") }
+            }
+        }
+    }
+    #endif
 }
 
 #if targetEnvironment(simulator)

@@ -84,7 +84,7 @@ jobs:
           sleep 25
           xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/iphone.png"
           DATA=$(xcrun simctl get_app_container "$ID" com.hablabeat.app data)
-          for i in $(seq 20); do grep -q "^said" "$DATA/Documents/voice.txt" 2>/dev/null && break; sleep 2; done
+          for i in $(seq 50); do grep -qE "^(said|the page never|asked: failure)" "$DATA/Documents/voice.txt" 2>/dev/null && break; sleep 2; done
           V=$(tr "\n" ";" < "$DATA/Documents/voice.txt" || true)
           case "$V" in *"said hola"*) echo "::notice title=Voice::$V";; *) echo "::warning title=Voice::The app didn't say the test word: $V";; esac
           ps -p "$PID" > /dev/null || { echo "::error::The app closed by itself after opening"; exit 1; }
