@@ -1,0 +1,31 @@
+# Submits the finished App Store version for review, when the owner asks. It never releases it.
+name: Submit to Apple
+
+on:
+  push:
+    branches: [app-store-submit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-submit
+
+jobs:
+  page:
+    name: Submit for review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - env:
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          KEY="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$KEY"' EXIT
+          node scripts/apple-key.mjs write "$KEY"
+          node scripts/app-store-submit.mjs "$KEY" 1.1 7
