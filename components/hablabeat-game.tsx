@@ -1,6 +1,6 @@
 "use client"
 
-import { downloadSong, isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
+import { downloadSong, isApp, SITE } from "@/lib/songs/downloads"
 import BottomNav, { ProgressTitle, type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
 import React, { useState, useRef, useEffect, useCallback } from "react"
@@ -1631,7 +1631,6 @@ function compressPhoto(file: File): Promise<string> {
 export default function HablaBeat() {
   const [showSplash, setShowSplash] = useState(true)
   const [splashFading, setSplashFading] = useState(false)
-  const songFile = useSongFiles()
   // The app is upright everywhere except songs in TV view.
   useEffect(() => turnSideways(false), [])
   const comprehension = useComprehension()
@@ -4022,13 +4021,16 @@ export default function HablaBeat() {
           topics={SONG_DESCRIPTIONS}
           playedSongs={new Set(allSongs.filter((x) => (popHighScores[x.number] ?? 0) > 0).map((x) => x.number))}
           favorites={favoriteSongs}
-          needsDownload={(n) => songFile(n).state !== "ready"}
           slide={heroSwipeDir}
           bunnyHidden={bunnyExpanded && bunnyAnim !== "close"}
           bunnyOverlay={bunnyOverlay}
           onSlideEnd={() => setHeroSwipeDir(null)}
           onStop={(i, slide) => { setHeroSwipeDir(slide); setDashboardSectionOverride(allSecs[i].id); setFocusedSongNumber(null) }}
-          onPick={setFocusedSongNumber}
+          onPick={(n) => {
+            setFocusedSongNumber(n)
+            // A head start, so the song is often ready by the time they tap ¡Vamos!
+            if (isApp() && navigator.onLine) void downloadSong(n)
+          }}
           onPlay={(n) => { setFocusedSongNumber(null); handlePlayDDR(songOf(n).id, missionCat.id, missionSec.id) }}
           onSing={(n) => handlePlaySong(songOf(n).id, missionCat.id, missionSec.id)}
           onExplorer={() => setLunaWorldCountry(missionCountry)}

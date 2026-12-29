@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useRef } from "react"
 import { BAR_ROOM } from "./bottom-nav"
 import Bunny from "./bunny"
-import DownloadIcon from "./download-icon"
 import type { ExploreProps } from "./explore-view"
 
 const BLUE = "#0A75D3"
@@ -81,7 +80,7 @@ export default function StopPhone(p: ExploreProps) {
                     <span aria-hidden className="absolute left-[17px] top-1/2 h-full w-0.5 bg-slate-500" />
                     <button onClick={() => p.onPick(s.number)} aria-current={on ? "true" : undefined} className="relative flex min-h-[40px] min-w-0 items-center gap-1.5 text-left active:scale-[.98] transition-transform">
                       <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold" style={on ? { background: BLUE, color: "#fff" } : done ? { background: "#15803d", color: "#fff" } : { background: "#fff", border: "1.5px solid #64748b" }}>{done && !on ? "✓" : i + 1}</span>
-                      <span className={`text-balance rounded-2xl px-3 py-1 text-[15px] leading-snug ${on ? "font-bold text-white" : "font-semibold"}`} style={{ background: on ? BLUE : NAME }}>{s.title}{p.needsDownload(s.number) && <DownloadIcon />}{done && <span className="sr-only">, completed</span>}</span>
+                      <span className={`text-balance rounded-2xl px-3 py-1 text-[15px] leading-snug ${on ? "font-bold text-white" : "font-semibold"}`} style={{ background: on ? BLUE : NAME }}>{s.title}{done && <span className="sr-only">, completed</span>}</span>
                     </button>
                     {on && !p.bunnyHidden && (
                       <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); p.onBunny({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) }} aria-label={`Watch the bunny in ${stop.country}`} className="-my-2 ml-1 shrink-0 active:scale-90 transition-transform">

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef } from "react"
 import Bunny from "./bunny"
-import DownloadIcon from "./download-icon"
 import StopPhone from "./stop-phone"
 import { useWide } from "@/lib/use-wide"
 
@@ -32,8 +31,6 @@ export type ExploreProps = {
   topics: Record<number, string>
   playedSongs: Set<number>
   favorites: Set<number>
-  /** True until the song is on the phone (app only). */
-  needsDownload: (song: number) => boolean
   slide: "left" | "right" | null
   bunnyHidden: boolean
   bunnyOverlay: React.ReactNode
@@ -178,7 +175,7 @@ function StopWide(p: ExploreProps) {
                         <div className="flex gap-3">
                           <Note color="#0A75D3" />
                           <div className="min-w-0 flex-1 pr-16 max-[350px]:pr-0">
-                            <p className="text-lg font-bold leading-tight">{i + 1}. {s.title}{p.needsDownload(s.number) && <DownloadIcon />}</p>
+                            <p className="text-lg font-bold leading-tight">{i + 1}. {s.title}</p>
                             <p className="text-sm text-slate-700">{p.topics[s.number]}</p>
                           </div>
                         </div>
@@ -195,7 +192,7 @@ function StopWide(p: ExploreProps) {
                   <>
                     <span className="relative z-[1] ml-2.5 bg-white py-0.5"><Note color="#64748b" /></span>
                     <span className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2.5">
-                      <span className="block font-semibold leading-tight">{i + 1}. {s.title}{p.needsDownload(s.number) && <DownloadIcon />}</span>
+                      <span className="block font-semibold leading-tight">{i + 1}. {s.title}</span>
                       <span className="flex items-center gap-1.5 text-sm text-slate-600">{done ? <><Check /> Completed</> : p.topics[s.number]}</span>
                     </span>
                   </>

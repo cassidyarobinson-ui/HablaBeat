@@ -31,9 +31,12 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
   const [canWarmUp] = useState(() => hasWarmUp(song))
   useEffect(() => () => hold(null), [song])
   const [slow, setSlow] = useState(false)
+  // Most songs arrive in a moment. The warm-up only comes out for a longer wait.
+  const [long, setLong] = useState(false)
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), 400)
-    return () => clearTimeout(t)
+    const l = setTimeout(() => setLong(true), 3000)
+    return () => { clearTimeout(t); clearTimeout(l) }
   }, [])
 
   const failed = file.state === "failed"
@@ -43,6 +46,7 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
   const pct = "pct" in file ? file.pct : 0
 
   const ready = warm && file.state === "ready"
+  const showWarmUp = canWarmUp && long && !error && (busy || ready)
 
   let heading = "Getting your song ready…"
   let detail = ""
@@ -59,8 +63,7 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
     heading = `${title} is ready!`
     detail = "Finish your warm-up, or start the song."
   } else if (busy) {
-    heading = `Getting ${title}`
-    detail = "Just this once. Next time it starts right away."
+    heading = "Downloading…"
   }
 
   return (
@@ -68,7 +71,7 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
       <div className="max-w-sm mx-auto min-h-full px-6 py-4 flex flex-col items-center justify-center text-center">
         {(slow || failed || error) && (
           <>
-            <Bunny className={canWarmUp && (busy || ready) ? "h-16 w-16" : "h-24 w-24"} />
+            <Bunny className={showWarmUp ? "h-16 w-16" : "h-24 w-24"} />
             <div role="status">
               <h1 className="font-black text-xl mt-3">{heading}</h1>
               {detail && <p className="text-gray-700 mt-1">{detail}</p>}
@@ -78,11 +81,10 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
                 <div className="w-full h-3 mt-4 rounded-full bg-white overflow-hidden">
                   <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${Math.max(3, pct)}%`, background: "#0A75D3" }} />
                 </div>
-                <p className="font-bold mt-2 tabular-nums">{pct}%</p>
               </>
             )}
             {ready && <button onClick={() => hold(null)} className="w-full min-h-[52px] mt-4 rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> Play the song</button>}
-            {canWarmUp && !error && (busy || ready) && <WarmUp song={song} onTouch={() => hold(song)} />}
+            {showWarmUp && <WarmUp song={song} onTouch={() => hold(song)} />}
             {(failed || error) && (
               <button onClick={retry} className="w-full min-h-[52px] mt-6 rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>
                 {failed && pct > 0 ? "Resume download" : "Try again"}
