@@ -4,6 +4,7 @@
 // Tap bugs (vocab words) from Alphabet, Body, Clothing & Roles (songs 1-7)
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { speak } from "@/lib/speak"
 import { useEffect, useRef, useState, useCallback } from "react"
 import Image from "next/image"
 
@@ -154,19 +155,7 @@ function makeJungleEmojis(): JungleEmoji[] {
   }))
 }
 
-function speakSpanish(word: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return
-  window.speechSynthesis.cancel()
-  const utt = new SpeechSynthesisUtterance(word)
-  utt.lang = "es-MX"
-  utt.rate = 0.85
-  utt.pitch = 1.1
-  utt.volume = 1
-  const voices = window.speechSynthesis.getVoices()
-  const esVoice = voices.find(v => v.lang.startsWith("es")) ?? null
-  if (esVoice) utt.voice = esVoice
-  window.speechSynthesis.speak(utt)
-}
+const speakSpanish = speak
 
 function getCurrentPhaseIdx(wordIdx: number): number {
   if (wordIdx >= 30) return 3

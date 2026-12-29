@@ -3,6 +3,7 @@
 // AlphabetFly — Arrow-based quiz for Alphabet World
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { speak } from "@/lib/speak"
 import { useEffect, useRef, useState, useCallback } from "react"
 import Image from "next/image"
 import { useGamepad, type PadButton } from "@/hooks/use-gamepad"
@@ -48,17 +49,7 @@ const SPANISH_LETTER_NAME: Record<string, string> = {
   "S": "ese", "T": "te", "U": "u", "V": "uve", "Y": "ye", "Z": "zeta",
 }
 
-function speakSpanish(label: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return
-  window.speechSynthesis.cancel()
-  const text = SPANISH_LETTER_NAME[label] ?? label.toLowerCase()
-  const utt = new SpeechSynthesisUtterance(text)
-  utt.lang = "es-MX"; utt.rate = 0.85; utt.pitch = 1.1; utt.volume = 1
-  const voices = window.speechSynthesis.getVoices()
-  const esVoice = voices.find(v => v.lang.startsWith("es")) ?? null
-  if (esVoice) utt.voice = esVoice
-  window.speechSynthesis.speak(utt)
-}
+const speakSpanish = (label: string) => speak(SPANISH_LETTER_NAME[label] ?? label.toLowerCase())
 
 const SKY_EMOJIS = ["🌟","⭐","✨","🎈","🌈","🦋","🌸","🎵","🎶","💫","🌺","🍀","🎀","🌙","🌠"]
 

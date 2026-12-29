@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 import Capacitor
 
@@ -46,4 +47,66 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+/// The app's screen, with the app's own voice added to it.
+class MainViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(SpeakPlugin())
+        #if targetEnvironment(simulator)
+        // The test build says a word, so the build can check that the voice works.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            self?.bridge?.webView?.evaluateJavaScript("Capacitor.nativePromise('Speak', 'speak', { text: 'hola', rate: 0.85 }); 1")
+        }
+        #endif
+    }
+}
+
+/// Reads Spanish words aloud. Uses the same kind of sound as the songs, so it plays when the phone is on silent.
+@objc(SpeakPlugin)
+class SpeakPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
+    let identifier = "SpeakPlugin"
+    let jsName = "Speak"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+    ]
+    private lazy var synthesizer: AVSpeechSynthesizer = {
+        let s = AVSpeechSynthesizer()
+        s.delegate = self
+        return s
+    }()
+
+    @objc func speak(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        let rate = call.getFloat("rate") ?? 1
+        DispatchQueue.main.async {
+            guard let voice = ["es-MX", "es-US", "es-ES"].lazy.compactMap({ AVSpeechSynthesisVoice(language: $0) }).first else {
+                call.reject("No Spanish voice")
+                return
+            }
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try? session.setActive(true)
+            self.synthesizer.stopSpeaking(at: .immediate)
+            let word = AVSpeechUtterance(string: text)
+            word.voice = voice
+            word.rate = AVSpeechUtteranceDefaultSpeechRate * rate
+            self.synthesizer.speak(word)
+            call.resolve()
+        }
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.synthesizer.stopSpeaking(at: .immediate)
+            call.resolve()
+        }
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        #if targetEnvironment(simulator)
+        NSLog("HablaBeat said %@ with %@", utterance.speechString, utterance.voice?.language ?? "none")
+        #endif
+    }
 }

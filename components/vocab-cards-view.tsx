@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { recordAnswer, useComprehension, weakWords } from "@/lib/songs/comprehension"
 import { isKnown, setCardKnown, useKnownCards } from "@/lib/songs/cards"
 import { SONG_WORDS, type RecallWord } from "@/lib/songs/words"
-import { canSpeak, speak } from "@/lib/speak"
+import { canSpeak, speak, stopSpeaking } from "@/lib/speak"
 import Bunny from "./bunny"
 
 type Song = { number: number; title: string }
@@ -156,7 +156,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   const sound = canSpeak()
 
   useEffect(() => { if (done) headingRef.current?.focus() }, [done])
-  useEffect(() => () => { if (canSpeak()) speechSynthesis.cancel() }, [])
+  useEffect(() => stopSpeaking, [])
 
   const start = (list: Card[]) => {
     setCards(deal(list))
@@ -194,14 +194,14 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           <>
             <div className="flex-1 flex flex-col justify-center py-2">
               <div className="relative">
-                <button onClick={() => setFlipped((f) => !f)} data-testid="card"
+                <button onClick={() => { setFlipped((f) => !f); if (sound) speak(card.word.es) }} data-testid="card"
                   className="w-full min-h-[300px] rounded-3xl px-6 py-14 flex flex-col items-center justify-center text-center active:scale-[0.98] transition-transform"
                   style={{ background: flipped ? "#0A75D3" : "#fff", color: flipped ? "#fff" : "#0f172a", border: "2px solid", borderColor: flipped ? "#0A75D3" : "#cfdcf0" }}>
                   <span lang={englishFirst ? "en" : "es"} className={flipped ? "text-xl font-bold" : `font-bold leading-tight ${front.length > 14 ? "text-3xl" : "text-4xl"}`}>{front}</span>
                   <span aria-live="polite">
                     {flipped && <span lang={englishFirst ? "es" : "en"} className={`block mt-2 font-bold leading-tight ${back.length > 14 ? "text-3xl" : "text-4xl"}`}>{back}</span>}
                   </span>
-                  {!flipped && <span className="mt-6 text-base font-semibold text-gray-600">Tap to flip</span>}
+                  {!flipped && <span className="mt-6 text-base font-semibold text-gray-600">{sound ? "Tap to hear and flip" : "Tap to flip"}</span>}
                 </button>
                 {sound && (!englishFirst || flipped) && (
                   <button onClick={() => speak(card.word.es)} aria-label={`Hear ${card.word.es}`}

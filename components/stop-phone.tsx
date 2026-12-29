@@ -58,11 +58,11 @@ export default function StopPhone(p: ExploreProps) {
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.82) 0,rgba(255,255,255,.58) 80px,rgba(255,255,255,0) 130px)" }} />
 
         <div className="relative flex items-start gap-2 px-4 pt-3">
-          <div className="min-w-0 flex-1" style={{ textShadow: HALO }}>
+          <div className="min-w-0 flex-1 text-balance" style={{ textShadow: HALO }}>
             <h1 className="text-sm font-semibold leading-tight">{stop.flag} {stop.country} · {stop.topic}</h1>
-            <div className="flex items-center">
-              <h2 className="text-2xl font-extrabold leading-tight tracking-tight">{song.title}</h2>
-              <button onClick={() => p.onFavorite(song.number)} aria-pressed={p.favorites.has(song.number)} aria-label="Favorite" className="-my-1 grid h-11 w-11 shrink-0 place-items-center text-2xl active:scale-90 transition-transform">{p.favorites.has(song.number) ? "🌟" : "☆"}</button>
+            <div>
+              <h2 className="inline text-2xl font-extrabold leading-tight tracking-tight">{song.title}</h2>
+              <button onClick={() => p.onFavorite(song.number)} aria-pressed={p.favorites.has(song.number)} aria-label="Favorite" className="-my-2 inline-grid h-11 w-11 place-items-center align-middle text-2xl active:scale-90 transition-transform">{p.favorites.has(song.number) ? "🌟" : "☆"}</button>
             </div>
             <p className="text-sm font-medium text-slate-800">{p.topics[song.number]}</p>
           </div>
@@ -77,11 +77,11 @@ export default function StopPhone(p: ExploreProps) {
                 const on = s === song && !nextStop
                 const done = played(s.number)
                 return (
-                  <li key={s.number} className="relative flex items-center">
+                  <li key={s.number} className="relative flex items-center py-[3px]">
                     <span aria-hidden className="absolute left-[17px] top-1/2 h-full w-0.5 bg-slate-500" />
-                    <button onClick={() => p.onPick(s.number)} aria-current={on ? "true" : undefined} className="relative flex min-h-[44px] min-w-0 items-center gap-1.5 text-left active:scale-[.98] transition-transform">
+                    <button onClick={() => p.onPick(s.number)} aria-current={on ? "true" : undefined} className="relative flex min-h-[40px] min-w-0 items-center gap-1.5 text-left active:scale-[.98] transition-transform">
                       <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold" style={on ? { background: BLUE, color: "#fff" } : done ? { background: "#15803d", color: "#fff" } : { background: "#fff", border: "1.5px solid #64748b" }}>{done && !on ? "✓" : i + 1}</span>
-                      <span className={`rounded-2xl px-3 py-1 leading-tight ${on ? "font-bold text-white" : "font-semibold"}`} style={{ background: on ? BLUE : NAME }}>{s.title}{p.needsDownload(s.number) && <DownloadIcon />}{done && <span className="sr-only">, completed</span>}</span>
+                      <span className={`text-balance rounded-2xl px-3 py-1 text-[15px] leading-snug ${on ? "font-bold text-white" : "font-semibold"}`} style={{ background: on ? BLUE : NAME }}>{s.title}{p.needsDownload(s.number) && <DownloadIcon />}{done && <span className="sr-only">, completed</span>}</span>
                     </button>
                     {on && !p.bunnyHidden && (
                       <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); p.onBunny({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) }} aria-label={`Watch the bunny in ${stop.country}`} className="-my-2 ml-1 shrink-0 active:scale-90 transition-transform">
@@ -94,7 +94,7 @@ export default function StopPhone(p: ExploreProps) {
               <li>
                 <button onClick={p.onExplorer} className="relative flex min-h-[44px] items-center gap-1.5 text-left active:scale-[.98] transition-transform">
                   <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg" style={{ background: "#dbeafe" }}>🌍</span>
-                  <span className="rounded-2xl px-3 py-1 font-semibold leading-tight" style={{ background: NAME }}>{stop.place} <span aria-hidden>🏞️</span><span className="sr-only">, bonus game</span></span>
+                  <span className="rounded-2xl px-3 py-1 text-[15px] font-semibold leading-snug" style={{ background: NAME }}>{stop.place} <span aria-hidden>🏞️</span><span className="sr-only">, bonus game</span></span>
                 </button>
               </li>
             </ol>

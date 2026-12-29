@@ -3,6 +3,7 @@
 // VocabFly — Arrow-based quiz: pick Left / Up / Right to fly bunny to answer
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { speak } from "@/lib/speak"
 import { useEffect, useRef, useState, useCallback } from "react"
 import Image from "next/image"
 import { useGamepad, type PadButton } from "@/hooks/use-gamepad"
@@ -121,16 +122,7 @@ function makeSkyEmojis(): SkyEmoji[] {
   }))
 }
 
-function speakSpanish(word: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return
-  window.speechSynthesis.cancel()
-  const utt = new SpeechSynthesisUtterance(word)
-  utt.lang = "es-MX"; utt.rate = 0.85; utt.pitch = 1.1; utt.volume = 1
-  const voices = window.speechSynthesis.getVoices()
-  const esVoice = voices.find(v => v.lang.startsWith("es")) ?? null
-  if (esVoice) utt.voice = esVoice
-  window.speechSynthesis.speak(utt)
-}
+const speakSpanish = speak
 
 // ── Sound effects via Web Audio API ──
 let _audioCtx: AudioContext | null = null
