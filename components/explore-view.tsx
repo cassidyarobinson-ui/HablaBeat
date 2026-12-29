@@ -1,8 +1,9 @@
 "use client"
 
-import React, { useEffect, useRef, useSyncExternalStore } from "react"
+import React, { useEffect, useRef } from "react"
 import Bunny from "./bunny"
 import StopPhone from "./stop-phone"
+import { useWide } from "@/lib/use-wide"
 
 export type Stop = {
   id: string
@@ -55,11 +56,6 @@ export type ExploreProps = {
   /** Today's words, once the song is done. */
   review: React.ReactNode
 }
-
-const WIDE = "(min-width: 1024px)"
-const useWide = () => useSyncExternalStore(
-  (changed) => { const m = window.matchMedia(WIDE); m.addEventListener("change", changed); return () => m.removeEventListener("change", changed) },
-  () => window.matchMedia(WIDE).matches, () => false)
 
 /** A country's page. Phones and computers have their own layouts. */
 export default function ExploreView(p: ExploreProps) {

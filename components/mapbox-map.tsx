@@ -386,7 +386,8 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
 
     mapRef.current = map
 
-    map.on("load", () => {
+    // Pins go up straight away: "load" waits for the map pictures, which can be slow or missing
+    const addPins = () => {
       const phone = window.innerWidth < 768
       MAP_NODES.forEach((node) => {
         const stop = stops[node.sectionId]
@@ -414,7 +415,8 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
       })
       showMarkersForRegion(activeRegionRef.current)
       fitToRegion(activeRegionRef.current, { duration: 0, animate: false })
-    })
+    }
+    addPins()
 
     return () => {
       map.remove()

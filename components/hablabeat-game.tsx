@@ -1,7 +1,7 @@
 "use client"
 
 import { downloadSong, isApp, SITE, songMB, useSongFiles } from "@/lib/songs/downloads"
-import BottomNav, { type NavTab } from "@/components/bottom-nav"
+import BottomNav, { ProgressTitle, type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
 import React, { useState, useRef, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
@@ -3528,7 +3528,7 @@ export default function HablaBeat() {
 
   // ── FULLSCREEN TABS — Passport / Favorites and lists ──────────────────────
   if (currentView === "songs" && (homeView === "passport" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad" || homeView === "closet")) {
-    const TabHeader = ({ title, tab }: { title: string; tab?: NavTab }) => (
+    const TabHeader = ({ title, tab }: { title: React.ReactNode; tab?: NavTab }) => (
       <>
       {tab && <BottomNav tab={tab} onChange={setHomeView} />}
       <div className="flex items-center px-4 pb-3 gap-3 sticky top-0 z-10" style={{ marginTop: "calc(env(safe-area-inset-top) * -1)", paddingTop: "calc(env(safe-area-inset-top) + 1rem)", background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
@@ -3574,7 +3574,7 @@ export default function HablaBeat() {
       const stampedCount = countries.filter(c => c.stamped).length
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
-          <TabHeader title="Progress" tab="passport" />
+          <TabHeader title={<ProgressTitle />} tab="passport" />
           <div className="px-4 pt-4 pb-28 max-w-md lg:max-w-5xl mx-auto">
             <div className="lg:grid lg:grid-cols-2 lg:gap-10">
             <section>
