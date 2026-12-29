@@ -55,12 +55,22 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SpeakPlugin())
         #if targetEnvironment(simulator)
         // The test build says a word, so the build can check that the voice works.
+        voiceNote("added")
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            self?.bridge?.webView?.evaluateJavaScript("Capacitor.nativePromise('Speak', 'speak', { text: 'hola', rate: 0.85 }); 1")
+            self?.bridge?.webView?.callAsyncJavaScript("await Capacitor.nativePromise('Speak', 'speak', { text: 'hola', rate: 0.85 }); return 'ok'", in: nil, in: .page) { voiceNote("asked: \($0)") }
         }
         #endif
     }
 }
+
+#if targetEnvironment(simulator)
+/// Leaves a line in the app's Documents folder for the build to read.
+private func voiceNote(_ line: String) {
+    let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("voice.txt")
+    let old = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    try? (old + line + "\n").write(to: file, atomically: true, encoding: .utf8)
+}
+#endif
 
 /// Reads Spanish words aloud. Uses the same kind of sound as the songs, so it plays when the phone is on silent.
 @objc(SpeakPlugin)
@@ -82,6 +92,9 @@ class SpeakPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
         let rate = call.getFloat("rate") ?? 1
         DispatchQueue.main.async {
             guard let voice = ["es-MX", "es-US", "es-ES"].lazy.compactMap({ AVSpeechSynthesisVoice(language: $0) }).first else {
+                #if targetEnvironment(simulator)
+                voiceNote("voices: " + Set(AVSpeechSynthesisVoice.speechVoices().map { $0.language }).sorted().joined(separator: " "))
+                #endif
                 call.reject("No Spanish voice")
                 return
             }
@@ -106,7 +119,7 @@ class SpeakPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         #if targetEnvironment(simulator)
-        NSLog("HablaBeat said %@ with %@", utterance.speechString, utterance.voice?.language ?? "none")
+        voiceNote("said \(utterance.speechString) with \(utterance.voice?.language ?? "no voice")")
         #endif
     }
 }
