@@ -101,7 +101,6 @@ export default function ExploreView(p: Props) {
       {/* The route: one chip per country */}
       <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:px-10 lg:pt-1 lg:pb-3" style={{ scrollbarWidth: "none" }}>
         {stops.map((s, i) => {
-          const done = s.done === s.songs.length
           return (
             <React.Fragment key={s.id}>
               {i > 0 && <span aria-hidden className="shrink-0 text-lg font-bold text-slate-400">{stops[i - 1].done === stops[i - 1].songs.length ? "→" : "···"}</span>}
@@ -113,7 +112,7 @@ export default function ExploreView(p: Props) {
                   <span className="block whitespace-nowrap font-semibold leading-tight">{s.country}</span>
                   <span className="flex items-center gap-1 whitespace-nowrap text-sm text-slate-600">
                     <span>{s.topic}</span> <span aria-hidden>·</span>
-                    {done ? <><Check /> Done</> : i === index ? <><span aria-hidden className="text-xs">📍</span> Active</> : s.done > 0 ? `${s.done} of ${s.songs.length}` : `${s.songs.length} ${s.songs.length === 1 ? "song" : "songs"}`}
+                    {s.songs.length} {s.songs.length === 1 ? "song" : "songs"}
                   </span>
                 </span>
               </button>
@@ -166,7 +165,7 @@ export default function ExploreView(p: Props) {
                     <li key={s.number} className="relative pb-3 lg:pb-1.5 [@media(max-height:760px)]:lg:pb-0">
                       {rail}
                       <div className="relative -mx-2 rounded-2xl p-3 pl-[18px] pt-3.5" style={{ background: "#e6f1fd", border: "2px solid #0A75D3", boxShadow: "0 3px 10px rgba(10,117,211,.14)" }}>
-                        <span className="absolute -top-3.5 right-12 rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: "#0A75D3" }}>{done ? "Play again" : "Current song"}</span>
+                        <span className="absolute -top-3 right-12 rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: "#0A75D3" }}>{done ? "Play again" : "Current song"}</span>
                         <div className="flex gap-3">
                           <Note color="#0A75D3" />
                           <div className="min-w-0 flex-1 pr-16 max-[350px]:pr-0">
