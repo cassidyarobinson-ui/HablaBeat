@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react"
 import Bunny from "./bunny"
+import DownloadIcon from "./download-icon"
 import StopPhone from "./stop-phone"
 import { useWide } from "@/lib/use-wide"
 
@@ -31,7 +32,8 @@ export type ExploreProps = {
   topics: Record<number, string>
   playedSongs: Set<number>
   favorites: Set<number>
-  downloadNote: (song: number) => string | null
+  /** True until the song is on the phone (app only). */
+  needsDownload: (song: number) => boolean
   slide: "left" | "right" | null
   bunnyHidden: boolean
   bunnyOverlay: React.ReactNode
@@ -44,7 +46,8 @@ export type ExploreProps = {
   onFavorite: (song: number) => void
   onBunny: (at: { x: number; y: number }) => void
   /** This section's flashcards. */
-  cards: (small: boolean) => React.ReactNode
+  /** Flashcards for one song, or for the whole stop. */
+  cards: (song?: { number: number; title: string }) => React.ReactNode
   onMap: () => void
   onPad: () => void
   streak: number
@@ -167,7 +170,6 @@ function StopWide(p: ExploreProps) {
               {stop.songs.map((s, i) => {
                 const done = played(s.number)
                 if (s === current) {
-                  const note = p.downloadNote(s.number)
                   return (
                     <li key={s.number} className="relative pb-3 lg:pb-1.5 [@media(max-height:760px)]:lg:pb-0">
                       {rail}
@@ -176,7 +178,7 @@ function StopWide(p: ExploreProps) {
                         <div className="flex gap-3">
                           <Note color="#0A75D3" />
                           <div className="min-w-0 flex-1 pr-16 max-[350px]:pr-0">
-                            <p className="text-lg font-bold leading-tight">{i + 1}. {s.title}</p>
+                            <p className="text-lg font-bold leading-tight">{i + 1}. {s.title}{p.needsDownload(s.number) && <DownloadIcon />}</p>
                             <p className="text-sm text-slate-700">{p.topics[s.number]}</p>
                           </div>
                         </div>
@@ -185,7 +187,6 @@ function StopWide(p: ExploreProps) {
                           <button onClick={() => p.onPlay(s.number)} className="min-h-[52px] flex-1 rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> ¡Vamos!</button>
                           <button onClick={() => p.onSing(s.number)} aria-label="Sing it" className="min-h-[52px] w-14 rounded-2xl bg-white text-2xl lg:min-h-[46px] active:scale-95 transition-transform" style={{ border: "2px solid #0A75D3" }}>🎤</button>
                         </div>
-                        {note && <p className="mt-2 text-center text-sm text-slate-700">{note}</p>}
                       </div>
                     </li>
                   )
@@ -194,7 +195,7 @@ function StopWide(p: ExploreProps) {
                   <>
                     <span className="relative z-[1] ml-2.5 bg-white py-0.5"><Note color="#64748b" /></span>
                     <span className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2.5">
-                      <span className="block font-semibold leading-tight">{i + 1}. {s.title}</span>
+                      <span className="block font-semibold leading-tight">{i + 1}. {s.title}{p.needsDownload(s.number) && <DownloadIcon />}</span>
                       <span className="flex items-center gap-1.5 text-sm text-slate-600">{done ? <><Check /> Completed</> : p.topics[s.number]}</span>
                     </span>
                   </>
@@ -219,7 +220,7 @@ function StopWide(p: ExploreProps) {
               </li>
             </ol>
 
-            {p.cards(false)}
+            {p.cards()}
 
             {finished && stops[index + 1] && (
               <button onClick={() => p.onStop(index + 1, "left")} className="mt-3 min-h-[52px] w-full rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}>Next stop: {stops[index + 1].country} {stops[index + 1].flag}</button>

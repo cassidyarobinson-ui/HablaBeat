@@ -60,7 +60,7 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
     detail = "Finish your warm-up, or start the song."
   } else if (busy) {
     heading = `Getting ${title}`
-    detail = `Downloads once, ${songMB(song)} MB. Then it plays offline.`
+    detail = "Just this once. Next time it starts right away."
   }
 
   return (

@@ -45,7 +45,7 @@ function Bar({ value, of, light }: { value: number; of: number; light?: boolean 
   )
 }
 
-/** One section's flashcards, for its country page. */
+/** Flashcards on a country page: the whole stop on computers, the selected song on phones. */
 export function SectionCards({ group, small }: { group: Group; small?: boolean }) {
   const known = useKnownCards()
   const [open, setOpen] = useState(false)

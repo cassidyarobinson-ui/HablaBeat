@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useRef } from "react"
+import { BAR_ROOM } from "./bottom-nav"
 import Bunny from "./bunny"
+import DownloadIcon from "./download-icon"
 import type { ExploreProps } from "./explore-view"
 
 const BLUE = "#0A75D3"
@@ -16,7 +18,6 @@ export default function StopPhone(p: ExploreProps) {
   const finished = stop.songs.every((s) => played(s.number))
   const song = stop.songs.find((s) => s.number === p.picked) ?? stop.songs.find((s) => !played(s.number)) ?? stop.songs[0]
   const nextStop = finished && p.picked === null ? p.stops[p.index + 1] : undefined
-  const note = p.downloadNote(song.number)
 
   const tour = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -37,10 +38,13 @@ export default function StopPhone(p: ExploreProps) {
   }
 
   return (
-    <div data-testid="explore" className="flex flex-col overflow-x-hidden bg-white text-slate-900" style={{ minHeight: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))", paddingBottom: "calc(57px - min(14px, env(safe-area-inset-bottom)))" }}>
+    <div data-testid="explore" className="relative isolate flex flex-col overflow-x-hidden bg-white text-slate-900" style={{ minHeight: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))", paddingBottom: BAR_ROOM }}>
+      {/* The painting fills the screen, behind the tour and the glass bar too */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img key={song.number} src={`/images/backgrounds/song-${song.number}.webp`} alt="" draggable={false} className="painting-in fixed inset-0 -z-10 h-full w-full object-cover" />
       {/* Keeps the page from scrolling under the clock and camera */}
       <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-white" style={{ height: "env(safe-area-inset-top)" }} />
-      <header className="flex items-center gap-1 px-4">
+      <header className="flex items-center gap-1 bg-white px-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/landing/logo.webp" alt="HablaBeat" className="h-7 w-auto" />
         <button onClick={p.onCoins} data-testid="coins" aria-label={`${p.coins} coins. Open the bunny's closet`} className="ml-auto min-h-[44px] rounded-full px-2.5 font-semibold active:scale-95 transition-transform">💰 {p.coins.toLocaleString()}</button>
@@ -51,8 +55,6 @@ export default function StopPhone(p: ExploreProps) {
         onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
         onTouchEnd={(e) => swipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}
         className={`relative flex flex-1 flex-col overflow-hidden ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`} style={{ touchAction: "pan-y" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/images/backgrounds/song-${song.number}.webp`} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.82) 0,rgba(255,255,255,.58) 80px,rgba(255,255,255,0) 130px)" }} />
 
         <div className="relative flex items-start gap-2 px-4 pt-3">
@@ -68,7 +70,7 @@ export default function StopPhone(p: ExploreProps) {
         </div>
 
         {/* Songs: a soft fade keeps the names readable without hiding the painting */}
-        <div className="relative mt-auto px-4 pb-3 pt-14 [@media(max-height:700px)]:pt-7" style={{ background: "linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,.3) 100px,rgba(255,255,255,.5) 100%)" }}>
+        <div className="relative mt-auto px-4 pb-3 pt-14 [@media(max-height:700px)]:pt-7" style={{ background: "linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,.3) 100%)" }}>
           <div className="flex items-end gap-3">
             <ol aria-label="Songs at this stop" className="min-w-0 flex-1">
               {stop.songs.map((s, i) => {
@@ -79,7 +81,7 @@ export default function StopPhone(p: ExploreProps) {
                     <span aria-hidden className="absolute left-[17px] top-1/2 h-full w-0.5 bg-slate-500" />
                     <button onClick={() => p.onPick(s.number)} aria-current={on ? "true" : undefined} className="relative flex min-h-[44px] min-w-0 items-center gap-1.5 text-left active:scale-[.98] transition-transform">
                       <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold" style={on ? { background: BLUE, color: "#fff" } : done ? { background: "#15803d", color: "#fff" } : { background: "#fff", border: "1.5px solid #64748b" }}>{done && !on ? "✓" : i + 1}</span>
-                      <span className={`rounded-2xl px-3 py-1 leading-tight ${on ? "font-bold text-white" : "font-semibold"}`} style={{ background: on ? BLUE : NAME }}>{s.title}{done && <span className="sr-only">, completed</span>}</span>
+                      <span className={`rounded-2xl px-3 py-1 leading-tight ${on ? "font-bold text-white" : "font-semibold"}`} style={{ background: on ? BLUE : NAME }}>{s.title}{p.needsDownload(s.number) && <DownloadIcon />}{done && <span className="sr-only">, completed</span>}</span>
                     </button>
                     {on && !p.bunnyHidden && (
                       <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); p.onBunny({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) }} aria-label={`Watch the bunny in ${stop.country}`} className="-my-2 ml-1 shrink-0 active:scale-90 transition-transform">
@@ -97,7 +99,7 @@ export default function StopPhone(p: ExploreProps) {
               </li>
             </ol>
             <div className="flex shrink-0 flex-col gap-2">
-              {p.cards(true)}
+              {p.cards(song)}
               <button onClick={p.onPad} aria-label="Connect dance pad" className={SIDE}><span aria-hidden className="text-xl leading-none">🕺</span><span aria-hidden>Dance pad</span></button>
             </div>
           </div>
@@ -111,16 +113,15 @@ export default function StopPhone(p: ExploreProps) {
               </>
             )}
           </div>
-          {note && !nextStop && <p className="mx-auto mt-1.5 w-fit rounded-full px-2.5 py-0.5 text-center text-xs" style={{ background: NAME }}>{note}</p>}
         </div>
         {p.bunnyOverlay}
       </article>
 
       {/* The country scroll, low enough for a thumb */}
-      <section aria-labelledby="tour" className="pb-3 pt-1">
+      <section aria-labelledby="tour" className="pt-0.5" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,0) 100%)" }}>
         <div className="flex items-center justify-between px-4">
-          <h2 id="tour" className="font-bold">Your Americas Tour</h2>
-          <button onClick={p.onMap} className="min-h-[40px] text-sm font-medium text-slate-600">See all {p.stops.length} <span aria-hidden>→</span></button>
+          <h2 id="tour" className="rounded-full px-3 py-1 text-sm font-bold" style={{ background: NAME }}>Your Americas Tour</h2>
+          <button onClick={p.onMap} className="flex min-h-[44px] items-center text-sm font-semibold"><span className="rounded-full px-3 py-1" style={{ background: NAME }}>See all {p.stops.length} <span aria-hidden>→</span></span></button>
         </div>
         <nav aria-label="Your route" ref={tour} className="relative flex gap-3 overflow-x-auto px-4 pb-1" style={{ scrollbarWidth: "none" }}>
           {p.stops.map((s, i) => (

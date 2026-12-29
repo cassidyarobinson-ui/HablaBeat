@@ -1,12 +1,13 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { useWide } from "@/lib/use-wide"
 
 export type NavTab = "dashboard" | "map" | "passport" | "cards"
 
 // Outline when idle, filled in when selected. `cut` lines are drawn in white over the filled shape.
 const TABS: { id: NavTab; label: string; shape: React.ReactNode; cut?: React.ReactNode }[] = [
-  { id: "dashboard", label: "Home", shape: <path d="M3.5 10.6 12 3.5l8.5 7.1v8.9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z" />, cut: <path d="M9.5 20.5v-6h5v6" /> },
+  { id: "dashboard", label: "Home", shape: <path d="M9.4 20.8v-5.2a2.6 2.6 0 0 1 5.2 0v5.2h4.2a1.9 1.9 0 0 0 1.9-1.9v-8.1a3 3 0 0 0-1.1-2.3l-5.7-4.7a3 3 0 0 0-3.8 0L4.4 8.5a3 3 0 0 0-1.1 2.3v8.1a1.9 1.9 0 0 0 1.9 1.9Z" /> },
   { id: "map", label: "Map", shape: <path d="M3.5 6.6 9 4l6 2.6L20.5 4v13.4L15 20l-6-2.6L3.5 20z" />, cut: <path d="M9 4v13.4M15 6.6V20" /> },
   { id: "passport", label: "Progress", shape: <><rect x="3.5" y="12.5" width="4.2" height="8" rx="1" /><rect x="9.9" y="8" width="4.2" height="12.5" rx="1" /><rect x="16.3" y="3.5" width="4.2" height="17" rx="1" /></> },
   { id: "cards", label: "Flashcards", shape: <><path d="M7.5 6.5v-2a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2" fill="none" /><rect x="3.5" y="6.5" width="14" height="14" rx="1.6" /></>, cut: <path d="M7.5 11.5h6M7.5 15.5h3.5" /> },
@@ -46,23 +47,36 @@ function WideNav({ tab, onChange }: Props) {
   )
 }
 
-/** Phones: the four main places in the app. */
+/** How much room a phone page leaves for the floating bar, above the space the page already keeps for the home bar. */
+export const BAR_ROOM = "calc(82px - min(24px, env(safe-area-inset-bottom)))"
+
+// Where the highlight was last, so it can glide to the next tab
+let lastTab = -1
+
+/** Phones: a floating glass bar with the four main places in the app. */
 function PhoneNav({ tab, onChange }: Props) {
+  const at = TABS.findIndex((t) => t.id === tab)
+  const [spot, setSpot] = useState(lastTab < 0 ? at : lastTab)
+  useEffect(() => {
+    lastTab = at
+    const f = requestAnimationFrame(() => setSpot(at))
+    return () => cancelAnimationFrame(f)
+  }, [at])
   return (
-    // Sits a little into the space beside the iPhone's home bar, so the icons are low and easy to reach.
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 bg-white" style={{ borderTop: "1px solid #e2e8f0", paddingBottom: "max(0px, calc(env(safe-area-inset-bottom) - 14px))" }}>
-      <div className="mx-auto grid max-w-md grid-cols-4">
+    <nav aria-label="Main" className="glass-bar fixed inset-x-4 z-40 mx-auto max-w-[420px] rounded-full p-1" style={{ bottom: "max(12px, calc(env(safe-area-inset-bottom) - 12px))" }}>
+      <div className="relative grid grid-cols-4">
+        <span aria-hidden className="glass-spot absolute inset-y-0 left-0 w-1/4 rounded-full" style={{ transform: `translateX(${spot * 100}%)` }} />
         {TABS.map((t) => {
           const on = t.id === tab
           return (
             <button key={t.id} aria-current={on ? "page" : undefined}
               onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}
-              className={`flex min-h-[56px] flex-col items-center justify-end gap-1 pb-1.5 active:scale-90 transition-transform ${on ? "text-slate-950" : "text-slate-600"}`}>
-              <svg width="26" height="26" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 text-slate-950 active:scale-90 transition-transform">
+              <svg width="25" height="25" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 {t.shape}
                 {t.cut && <g fill="none" stroke={on ? "#fff" : "currentColor"}>{t.cut}</g>}
               </svg>
-              <span className={`text-[11px] leading-none ${on ? "font-semibold" : "font-medium"}`}>{t.label}</span>
+              <span className={`text-[11px] leading-none ${on ? "font-bold" : "font-medium"}`}>{t.label}</span>
             </button>
           )
         })}

@@ -4022,7 +4022,7 @@ export default function HablaBeat() {
           topics={SONG_DESCRIPTIONS}
           playedSongs={new Set(allSongs.filter((x) => (popHighScores[x.number] ?? 0) > 0).map((x) => x.number))}
           favorites={favoriteSongs}
-          downloadNote={(n) => songFile(n).state === "ready" ? null : `Downloads once, ${songMB(n)} MB. Then it plays offline.`}
+          needsDownload={(n) => songFile(n).state !== "ready"}
           slide={heroSwipeDir}
           bunnyHidden={bunnyExpanded && bunnyAnim !== "close"}
           bunnyOverlay={bunnyOverlay}
@@ -4035,7 +4035,7 @@ export default function HablaBeat() {
           onFavorite={toggleFavorite}
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
           onMap={() => { setHomeView("map"); window.scrollTo(0, 0) }}
-          cards={(small) => <SectionCards key={missionSec.id} small={small} group={{ title: missionSec.title, flag: "", songs: missionSec.songs }} />}
+          cards={(song) => <SectionCards key={song?.number ?? missionSec.id} small={!!song} group={song ? { title: song.title, flag: "", songs: [song] } : { title: missionSec.title, flag: "", songs: missionSec.songs }} />}
           onPad={() => setHomeView("pad")}
           streak={dailyStreak}
           coins={totalVocabBank}
