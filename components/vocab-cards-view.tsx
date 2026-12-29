@@ -52,7 +52,7 @@ export function SectionCards({ group }: { group: Group }) {
   const n = countKnown(known, cards)
   return (
     <>
-      <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left lg:mt-2 lg:py-2.5 text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#e3eefc" }}>
+      <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left lg:mt-2 lg:py-2.5 text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#f3f5f8" }}>
         <span className="text-3xl leading-none" aria-hidden>🃏</span>
         <span className="flex-1 min-w-0">
           <span className="block font-semibold leading-tight">{group.title} flashcards</span>
