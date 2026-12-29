@@ -4034,7 +4034,7 @@ export default function HablaBeat() {
           onExplorer={() => setLunaWorldCountry(missionCountry)}
           onFavorite={toggleFavorite}
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
-          cards={<SectionCards key={missionSec.id} group={{ title: missionSec.title, flag: "", songs: missionSec.songs }} />}
+          cards={(tile) => <SectionCards key={missionSec.id} tile={tile} group={{ title: missionSec.title, flag: "", songs: missionSec.songs }} />}
           onPad={() => setHomeView("pad")}
           streak={dailyStreak}
           coins={totalVocabBank}

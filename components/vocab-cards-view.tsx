@@ -1,5 +1,6 @@
 "use client"
 
+import Tile from "./tile"
 import { useEffect, useRef, useState } from "react"
 import { recordAnswer, useComprehension, weakWords } from "@/lib/songs/comprehension"
 import { isKnown, setCardKnown, useKnownCards } from "@/lib/songs/cards"
@@ -45,13 +46,14 @@ function Bar({ value, of, light }: { value: number; of: number; light?: boolean 
 }
 
 /** One section's flashcards, for its country page. */
-export function SectionCards({ group }: { group: Group }) {
+export function SectionCards({ group, tile }: { group: Group; tile?: boolean }) {
   const known = useKnownCards()
   const [open, setOpen] = useState(false)
   const cards = groupDeck(group)
   const n = countKnown(known, cards)
   return (
     <>
+      {tile ? <Tile icon="🃏" title="Flashcards" note={`${n} of ${cards.length}`} testId="section-tile" onClick={() => setOpen(true)} /> : (
       <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left lg:mt-2 lg:py-2.5 text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#f3f5f8" }}>
         <span className="text-3xl leading-none" aria-hidden>🃏</span>
         <span className="flex-1 min-w-0">
@@ -61,6 +63,7 @@ export function SectionCards({ group }: { group: Group }) {
         </span>
         <span aria-hidden className="text-xl font-bold text-gray-700">›</span>
       </button>
+      )}
       {open && <CardSession deck={{ title: group.title, cards }} onClose={() => setOpen(false)} />}
     </>
   )

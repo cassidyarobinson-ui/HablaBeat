@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react"
 import Bunny from "./bunny"
+import Tile from "./tile"
 
 export type Stop = {
   id: string
@@ -41,8 +42,8 @@ type Props = {
   onExplorer: () => void
   onFavorite: (song: number) => void
   onBunny: (at: { x: number; y: number }) => void
-  /** This section's flashcards. */
-  cards: React.ReactNode
+  /** This section's flashcards: a small tile on phones, a row on computers. */
+  cards: (tile: boolean) => React.ReactNode
   onPad: () => void
   streak: number
   coins: number
@@ -86,7 +87,7 @@ export default function ExploreView(p: Props) {
 
   const pad = <button onClick={p.onPad} className="min-h-[44px] whitespace-nowrap rounded-xl bg-white px-3 text-sm font-medium text-slate-700 active:scale-95 transition-transform lg:min-h-[40px]" style={{ border: "1px solid #cbd3df" }}>Connect dance pad <span aria-hidden>🕺</span></button>
 
-  const rail = <span aria-hidden className="absolute left-[23px] top-9 -bottom-1 w-0.5 bg-slate-300" />
+  const rail = (last: boolean) => <span aria-hidden className={`absolute left-[23px] top-9 -bottom-1 w-0.5 bg-slate-300 ${last ? "hidden lg:block" : ""}`} />
 
   return (
     <div data-testid="explore" className="relative min-h-[100dvh] pb-28 text-slate-900 lg:pb-[72px]" style={{ background: "linear-gradient(180deg,#ffffff 0%,#eaf4fb 100%)" }}>
@@ -122,40 +123,43 @@ export default function ExploreView(p: Props) {
       </nav>
 
       <div className="mx-auto max-w-md px-4 lg:max-w-5xl">
-        {p.review}
+        <div className="hidden lg:block">{p.review}</div>
         <article key={stop.id} onAnimationEnd={(e) => { if (e.target === e.currentTarget) p.onSlideEnd() }}
-          className={`overflow-hidden rounded-3xl bg-white lg:grid lg:grid-cols-[4fr_5fr] ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
+          className={`relative overflow-hidden rounded-3xl bg-[#dcebfa] lg:grid lg:bg-white lg:grid-cols-[4fr_5fr] ${p.slide === "left" ? "hero-slide-from-right" : p.slide === "right" ? "hero-slide-from-left" : ""}`}
           style={{ boxShadow: "0 10px 30px rgba(15,23,42,.12)" }}>
+          {/* On phones the painting fills the card and everything sits on top of it */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/images/backgrounds/song-${shown.number}.webp`} alt="" draggable={false} className="absolute inset-x-0 top-0 h-[60dvh] w-full object-cover lg:hidden" style={{ objectPosition: "50% 75%", maskImage: "linear-gradient(#000 70%, transparent)", WebkitMaskImage: "linear-gradient(#000 70%, transparent)" }} />
           {/* Picture */}
-          <div className="relative h-32 lg:h-full lg:min-h-[min(600px,calc(100dvh-202px))]" style={{ touchAction: "pan-y" }}
+          <div className="relative h-[25dvh] min-h-36 lg:h-full lg:min-h-[min(600px,calc(100dvh-202px))]" style={{ touchAction: "pan-y" }}
             onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
             onTouchEnd={(e) => swipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/images/backgrounds/song-${shown.number}.webp`} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 60%" }} />
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.78) 55%,rgba(255,255,255,0) 100%)" }} />
-            <div className="relative px-5 pt-3 lg:pt-5">
+            <img src={`/images/backgrounds/song-${shown.number}.webp`} alt="" draggable={false} className="absolute inset-0 hidden h-full w-full object-cover lg:block" style={{ objectPosition: "50% 60%" }} />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-32 lg:h-40" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.78) 55%,rgba(255,255,255,0) 100%)" }} />
+            <div className="relative px-5 pt-5 lg:pt-5">
               <h1 className="text-2xl font-extrabold leading-none tracking-tight lg:text-3xl">{stop.country}</h1>
               <p className="mt-1.5 font-medium text-slate-800">{stop.flag} Stop {index + 1}: {stop.place}</p>
             </div>
-            <div className="absolute bottom-2.5 left-5 lg:hidden">{pad}</div>
             {!p.bunnyHidden && (
-              <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
-                <Bunny className="h-14 w-14 lg:h-20 lg:w-20" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
+              <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-3 right-5 active:scale-90 transition-transform">
+                <Bunny className="h-16 w-16 lg:h-20 lg:w-20" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
               </button>
             )}
             {p.bunnyOverlay}
           </div>
 
           {/* Songs */}
-          <div className="px-5 pb-5 pt-2 lg:px-7 lg:py-4 [@media(max-height:760px)]:lg:py-3">
-            <div className="mb-3 flex items-center gap-x-1 lg:mb-1 [@media(max-height:760px)]:lg:mb-3.5">
+          <div className="relative px-3 pb-3 lg:px-7 lg:py-4 [@media(max-height:760px)]:lg:py-3">
+            <div className="hidden items-center gap-x-1 lg:mb-1 lg:flex [@media(max-height:760px)]:lg:mb-3.5">
               <h2 className="text-2xl font-extrabold leading-tight tracking-tight">{shown.title}</h2>
               <button onClick={() => p.onFavorite(shown.number)} aria-pressed={p.favorites.has(shown.number)} aria-label="Favorite"
                 className="grid h-11 w-11 shrink-0 place-items-center text-2xl active:scale-90 transition-transform">{p.favorites.has(shown.number) ? "🌟" : "☆"}</button>
-              <div className="ml-auto hidden lg:block">{pad}</div>
+              <div className="ml-auto">{pad}</div>
             </div>
 
-            <h3 className="sr-only lg:not-sr-only lg:mb-4 lg:text-sm lg:font-medium lg:text-slate-600 [@media(max-height:760px)]:sr-only">Songs at this stop</h3>
+            <div className="rounded-2xl bg-white px-4 pb-1 pt-3.5 shadow-lg lg:contents">
+            <h3 className="mb-2 text-lg font-bold lg:mb-4 lg:text-sm lg:font-medium lg:text-slate-600 [@media(max-height:760px)]:lg:sr-only">Songs<span className="hidden lg:inline"> at this stop</span></h3>
             <ol>
               {stop.songs.map((s, i) => {
                 const done = played(s.number)
@@ -163,17 +167,19 @@ export default function ExploreView(p: Props) {
                   const note = p.downloadNote(s.number)
                   return (
                     <li key={s.number} className="relative pb-3 lg:pb-1.5 [@media(max-height:760px)]:lg:pb-0">
-                      {rail}
-                      <div className="relative -mx-2 rounded-2xl p-3 pl-[18px] pt-3.5" style={{ background: "#e6f1fd", border: "2px solid #0A75D3", boxShadow: "0 3px 10px rgba(10,117,211,.14)" }}>
-                        <span className="absolute -top-3 right-12 rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: "#0A75D3" }}>{done ? "Play again" : "Current song"}</span>
+                      {rail(i === stop.songs.length - 1)}
+                      <div className="relative -mx-1 rounded-2xl p-3 pl-[14px] lg:-mx-2 lg:pl-[18px] lg:pt-3.5" style={{ background: "#e6f1fd", border: "2px solid #0A75D3", boxShadow: "0 3px 10px rgba(10,117,211,.14)" }}>
+                        <span className="absolute -top-3 right-12 hidden rounded-full lg:block px-3 py-1 text-xs font-semibold text-white" style={{ background: "#0A75D3" }}>{done ? "Play again" : "Current song"}</span>
                         <div className="flex gap-3">
                           <Note color="#0A75D3" />
-                          <div className="min-w-0 flex-1 pr-16 max-[350px]:pr-0">
+                          <div className="min-w-0 flex-1 lg:pr-16">
+                            <p className="text-xs font-semibold lg:hidden" style={{ color: "#075AA3" }}>{done ? "Play again" : "Current song"}</p>
                             <p className="text-lg font-bold leading-tight">{i + 1}. {s.title}</p>
                             <p className="text-sm text-slate-700">{p.topics[s.number]}</p>
                           </div>
+                          <button onClick={() => p.onFavorite(s.number)} aria-pressed={p.favorites.has(s.number)} aria-label="Favorite" className="-mr-1 -mt-1 grid h-11 w-11 shrink-0 place-items-center text-2xl active:scale-90 transition-transform lg:hidden">{p.favorites.has(s.number) ? "🌟" : "☆"}</button>
                         </div>
-                        <Bunny className="absolute right-5 top-4 h-12 w-12 max-[350px]:hidden" />
+                        <Bunny className="absolute right-5 top-4 hidden h-12 w-12 lg:block" />
                         <div className="relative mt-2.5 flex gap-2">
                           <button onClick={() => p.onPlay(s.number)} className="min-h-[52px] flex-1 rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> ¡Vamos!</button>
                           <button onClick={() => p.onSing(s.number)} aria-label="Sing it" className="min-h-[52px] w-14 rounded-2xl bg-white text-2xl lg:min-h-[46px] active:scale-95 transition-transform" style={{ border: "2px solid #0A75D3" }}>🎤</button>
@@ -188,13 +194,13 @@ export default function ExploreView(p: Props) {
                     <span className="relative z-[1] ml-2.5 bg-white py-0.5"><Note color="#64748b" /></span>
                     <span className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2.5">
                       <span className="block font-semibold leading-tight">{i + 1}. {s.title}</span>
-                      <span className="flex items-center gap-1.5 text-sm text-slate-600">{done ? <><Check /> Completed</> : p.topics[s.number]}</span>
+                      <span className="flex items-center gap-1.5 text-sm text-slate-600">{done && <span className="hidden items-center gap-1.5 lg:flex"><Check /> Completed</span>}<span className={done ? "lg:hidden" : ""}>{p.topics[s.number]}</span>{done && <span className="sr-only lg:hidden">, completed</span>}</span>
                     </span>
                   </>
                 )
                 return (
                   <li key={s.number} className="relative pb-3 lg:pb-1.5 [@media(max-height:760px)]:lg:pb-0">
-                    {rail}
+                    {rail(i === stop.songs.length - 1)}
                       <button onClick={() => p.onPick(s.number)} className="flex min-h-[48px] w-full items-center gap-3 text-left lg:min-h-[38px] active:scale-[.98] transition-transform">
                         {text}
                         {done && <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-700 text-sm font-bold text-white">✓</span>}
@@ -202,8 +208,8 @@ export default function ExploreView(p: Props) {
                   </li>
                 )
               })}
-              {/* The bonus game */}
-              <li>
+              {/* The bonus game. On phones it is a tile under Practice. */}
+              <li className="hidden lg:block">
                 <button onClick={p.onExplorer} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl lg:min-h-[38px] text-left active:scale-[.98] transition-transform">
                   <span className="ml-2.5 text-2xl leading-none" aria-hidden>🌍</span>
                   <span className="flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2.5"><span className="block font-semibold leading-tight">{stop.songs.length + 1}. {stop.place} Explorer</span><span className="text-sm text-slate-600">Bonus game</span></span>
@@ -211,8 +217,19 @@ export default function ExploreView(p: Props) {
                 </button>
               </li>
             </ol>
+            </div>
 
-            {p.cards}
+            <div className="hidden lg:block">{p.cards(false)}</div>
+
+            <section aria-labelledby="practice" className="mt-3 rounded-2xl bg-white p-4 pt-3.5 shadow-lg lg:hidden">
+              <h3 id="practice" className="mb-2 text-lg font-bold">Practice</h3>
+              {p.review}
+              <div className="grid grid-cols-3 gap-2">
+                {p.cards(true)}
+                <Tile icon="🌍" title="Explorer" note="Bonus game" onClick={p.onExplorer} />
+                <Tile icon="🕺" title="Dance pad" note="Connect" onClick={p.onPad} />
+              </div>
+            </section>
 
             {finished && stops[index + 1] && (
               <button onClick={() => p.onStop(index + 1, "left")} className="mt-3 min-h-[52px] w-full rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}>Next stop: {stops[index + 1].country} {stops[index + 1].flag}</button>
