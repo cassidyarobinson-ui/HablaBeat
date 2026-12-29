@@ -14,6 +14,7 @@ type Card = { song: number; word: RecallWord }
 type Deck = { title: string; cards: Card[] }
 
 const MIX_SIZE = 20
+const MUTE_KEY = "hablabeat-cards-muted"
 
 function shuffle<T>(list: T[]): T[] {
   const a = [...list]
@@ -153,7 +154,13 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
 
   const card = cards[index]
   const done = index >= cards.length
-  const sound = canSpeak()
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem(MUTE_KEY) === "true" } catch { return false } })
+  const sound = canSpeak() && !muted
+  const toggleSound = () => {
+    if (!muted) stopSpeaking()
+    try { localStorage.setItem(MUTE_KEY, String(!muted)) } catch {}
+    setMuted(!muted)
+  }
 
   useEffect(() => { if (done) headingRef.current?.focus() }, [done])
   useEffect(() => stopSpeaking, [])
@@ -178,6 +185,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
 
   const front = card && (englishFirst ? card.word.en : card.word.es)
   const back = card && (englishFirst ? card.word.es : card.word.en)
+  const option = "min-h-[44px] rounded-full bg-white px-4 text-sm font-semibold text-gray-800 active:scale-95 transition-transform"
   const big = "min-h-[56px] rounded-full font-bold active:scale-95 transition-transform"
 
   return (
@@ -208,9 +216,10 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
                     className="absolute top-3 right-3 w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#eef4fd" }}>🔊</button>
                 )}
               </div>
-              <button onClick={() => { setEnglishFirst((e) => !e); setFlipped(false) }} className="self-center min-h-[44px] mt-3 px-4 font-medium text-gray-700">
-                Show {englishFirst ? "Spanish" : "English"} first
-              </button>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {canSpeak() && <button onClick={toggleSound} role="switch" aria-checked={!muted} aria-label="Card sound" className={option}><span aria-hidden>{muted ? "🔇 Sound off" : "🔊 Sound on"}</span></button>}
+                <button onClick={() => { setEnglishFirst((e) => !e); setFlipped(false) }} className={option}>{englishFirst ? "Spanish" : "English"} first</button>
+              </div>
             </div>
             <div className={`flex gap-2 ${flipped ? "" : "invisible"}`}>
               <button onClick={() => rate(false)} className={`${big} flex-1 text-gray-900`} style={{ background: "#fff", border: "2px solid #cfdcf0" }}>Still learning</button>
