@@ -3574,7 +3574,7 @@ export default function HablaBeat() {
       const stampedCount = countries.filter(c => c.stamped).length
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
-          <TabHeader title="Passport" tab="passport" />
+          <TabHeader title="Progress" tab="passport" />
           <div className="px-4 pt-4 pb-28 max-w-md lg:max-w-5xl mx-auto">
             <div className="lg:grid lg:grid-cols-2 lg:gap-10">
             <section>
@@ -4070,7 +4070,7 @@ export default function HablaBeat() {
             }
           }} />
         )}
-        <BottomNav tab="map" onChange={setHomeView} />
+        <BottomNav tab="dashboard" onChange={setHomeView} />
 
         {/* ── World placeholder modal — future end-of-country mini-game ─────── */}
         {worldPlaceholder && (

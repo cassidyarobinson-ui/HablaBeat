@@ -457,7 +457,7 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
       )}
 
       {/* Which half of the Americas */}
-      <div ref={switchRef} role="group" aria-label="Part of the map" className="absolute right-3 z-10 flex flex-col gap-1.5" style={{ bottom: "calc(env(safe-area-inset-bottom) + 84px)" }}>
+      <div ref={switchRef} role="group" aria-label="Part of the map" className="absolute right-3 z-10 flex flex-col gap-1.5" style={{ bottom: "calc(env(safe-area-inset-bottom) + 66px)" }}>
         {(["nouns", "verbs"] as const).map((region) => {
           const r = REGIONS[region], on = activeRegion === region
           return (
