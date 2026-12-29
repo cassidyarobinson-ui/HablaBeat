@@ -38,13 +38,13 @@ export default function StopPhone(p: ExploreProps) {
   }
 
   return (
-    <div data-testid="explore" className="relative isolate flex flex-col overflow-x-hidden bg-white text-slate-900" style={{ minHeight: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))", paddingBottom: BAR_ROOM }}>
+    <div data-testid="explore" className="flex flex-col overflow-x-hidden bg-white text-slate-900" style={{ minHeight: "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))", paddingBottom: BAR_ROOM }}>
       {/* The painting fills the screen, behind the tour and the glass bar too */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img key={song.number} src={`/images/backgrounds/song-${song.number}.webp`} alt="" draggable={false} className="painting-in fixed inset-0 -z-10 h-full w-full object-cover" />
+      <img key={song.number} src={`/images/backgrounds/song-${song.number}.webp`} alt="" draggable={false} className="painting-in fixed inset-0 h-full w-full object-cover" />
       {/* Keeps the page from scrolling under the clock and camera */}
       <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-white" style={{ height: "env(safe-area-inset-top)" }} />
-      <header className="flex items-center gap-1 bg-white px-4">
+      <header className="relative flex items-center gap-1 bg-white px-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/landing/logo.webp" alt="HablaBeat" className="h-7 w-auto" />
         <button onClick={p.onCoins} data-testid="coins" aria-label={`${p.coins} coins. Open the bunny's closet`} className="ml-auto min-h-[44px] rounded-full px-2.5 font-semibold active:scale-95 transition-transform">💰 {p.coins.toLocaleString()}</button>
@@ -118,7 +118,7 @@ export default function StopPhone(p: ExploreProps) {
       </article>
 
       {/* The country scroll, low enough for a thumb */}
-      <section aria-labelledby="tour" className="pt-0.5" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,0) 100%)" }}>
+      <section aria-labelledby="tour" className="relative pt-0.5" style={{ background: "linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,0) 100%)" }}>
         <div className="flex items-center justify-between px-4">
           <h2 id="tour" className="rounded-full px-3 py-1 text-sm font-bold" style={{ background: NAME }}>Your Americas Tour</h2>
           <button onClick={p.onMap} className="flex min-h-[44px] items-center text-sm font-semibold"><span className="rounded-full px-3 py-1" style={{ background: NAME }}>See all {p.stops.length} <span aria-hidden>→</span></span></button>
