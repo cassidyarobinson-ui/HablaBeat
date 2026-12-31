@@ -1,15 +1,17 @@
 import { Capacitor, registerPlugin } from "@capacitor/core"
+import { WORD_AUDIO } from "@/lib/songs/word-audio"
 
 // The app's own voice (ios/App/App/AppDelegate.swift). Unlike the browser's, it plays when the phone is on silent, as the songs do.
 const Native = registerPlugin<{ speak(o: { text: string; rate: number }): Promise<void>; stop(): Promise<void> }>("Speak")
 const native = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Speak")
 const web = () => typeof window !== "undefined" && "speechSynthesis" in window
 
-export const canSpeak = () => typeof window !== "undefined" && (native() || web())
+export const canSpeak = () => typeof window !== "undefined" && (native() || web() || Object.keys(WORD_AUDIO).length > 0)
 
 export function stopSpeaking() {
   if (typeof window === "undefined") return
   asked++
+  clip?.pause()
   if (native()) void Native.stop().catch(() => {})
   else if (web()) speechSynthesis.cancel()
 }
@@ -23,7 +25,20 @@ let asked = 0
 export function speak(text: string) {
   if (typeof window === "undefined") return
   if (native()) Native.speak({ text, rate: RATE }).catch(() => speakOnWeb(text))
+  else if (recorded(text)) return
   else speakOnWeb(text)
+}
+
+let clip: HTMLAudioElement | null = null
+/** Plays the recorded word where there is one, so a computer without a good Spanish voice still says it right. */
+function recorded(text: string): boolean {
+  const n = WORD_AUDIO[text]
+  if (n === undefined) return false
+  asked++
+  clip?.pause()
+  clip = new Audio(`/audio/words/${n}.mp3`)
+  clip.play().catch((e) => { if ((e as Error).name !== "AbortError") speakOnWeb(text) })
+  return true
 }
 
 // Women's Spanish voices by name, nicest first: Apple, Microsoft, Google

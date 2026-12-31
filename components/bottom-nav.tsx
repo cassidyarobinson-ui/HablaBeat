@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { useWide } from "@/lib/use-wide"
 import { useNewClothes } from "@/lib/visited"
 
@@ -39,7 +39,7 @@ function WideNav({ tab, onChange }: Props) {
   const fresh = useNewClothes().length > 0
   const current = tab === "dashboard" ? "map" : tab
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 bg-white pb-safe-bottom" style={{ borderTop: "1px solid #dfe5ee" }}>
+    <nav aria-label="Main" className="glass-bar fixed inset-x-0 bottom-0 z-40 pb-safe-bottom" style={{ borderWidth: "1px 0 0" }}>
       <div className="mx-auto grid max-w-lg grid-cols-4">
         {WIDE_TABS.map((t) => (
           <button key={t.id} aria-current={t.id === current ? "page" : undefined}
@@ -64,16 +64,30 @@ let lastTab = -1
 function PhoneNav({ tab, onChange }: Props) {
   const fresh = useNewClothes().length > 0
   const at = TABS.findIndex((t) => t.id === tab)
-  const [spot, setSpot] = useState(lastTab < 0 ? at : lastTab)
-  useEffect(() => {
+  const drop = useRef<HTMLSpanElement>(null)
+  const icons = useRef<HTMLDivElement>(null)
+  // The drop of glass stretches towards the new tab, overshoots a little and settles, and the icon pops as it lands
+  useLayoutEffect(() => {
+    const from = lastTab
     lastTab = at
-    const f = requestAnimationFrame(() => setSpot(at))
-    return () => cancelAnimationFrame(f)
+    if (from < 0 || from === at || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const far = Math.abs(at - from), dir = Math.sign(at - from), long = 420 + far * 50
+    const x = (n: number, sx: number, sy: number) => ({ transform: `translateX(${n * 100}%) scale(${sx}, ${sy})` })
+    drop.current?.animate([
+      { ...x(from, 1, 1), offset: 0, easing: "cubic-bezier(.4,0,.7,.4)" },
+      { ...x(from + (at - from) * 0.5, 1 + Math.min(far, 3) * 0.42, 0.8), offset: 0.36, easing: "cubic-bezier(.2,.6,.4,1)" },
+      { ...x(at + dir * 0.07, 0.9, 1.1), offset: 0.7, easing: "ease-in-out" },
+      { ...x(at - dir * 0.015, 1.05, 0.97), offset: 0.86, easing: "ease-in-out" },
+      { ...x(at, 1, 1), offset: 1 },
+    ], { duration: long })
+    const all = icons.current?.querySelectorAll<SVGElement>("button > svg")
+    all?.[at]?.animate([{ transform: "translateY(0) scale(.82)" }, { transform: "translateY(-4px) scale(1.22)", offset: 0.55 }, { transform: "translateY(0) scale(.96)", offset: 0.8 }, { transform: "none" }], { duration: 420, delay: long * 0.3, easing: "ease-out", fill: "backwards" })
+    all?.[from]?.animate([{ transform: "scale(1.1)" }, { transform: "none" }], { duration: 220, easing: "ease-out" })
   }, [at])
   return (
     <nav aria-label="Main" data-pad-up='nav[aria-label="Your route"] [aria-current]' className="glass-bar fixed inset-x-4 z-40 mx-auto max-w-[420px] rounded-full p-1" style={{ bottom: "max(12px, calc(env(safe-area-inset-bottom) - 12px))" }}>
-      <div className="relative grid grid-cols-5">
-        <span aria-hidden className="glass-spot absolute inset-y-0 left-0 w-1/5 rounded-full" style={{ transform: `translateX(${spot * 100}%)` }} />
+      <div ref={icons} className="relative grid grid-cols-5">
+        <span ref={drop} aria-hidden className="glass-spot absolute inset-y-0 left-0 w-1/5 rounded-full" style={{ transform: `translateX(${at * 100}%)` }} />
         {TABS.map((t) => {
           const on = t.id === tab
           return (
