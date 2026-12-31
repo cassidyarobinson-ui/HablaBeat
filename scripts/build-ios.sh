@@ -62,12 +62,13 @@ for F in out/audio/song-*.m4a; do
   N="${F##*song-}"; N="${N%.m4a}"
   [[ "$STARTERS" == *" $N "* ]] || rm -f "$F"
 done
-rm -rf out/videos out/coin-preview.html out/placeholder* out/images/trophy.jpg \
+rm -rf out/videos out/coin-preview.html out/placeholder* out/images/trophy.jpg out/images/trophy.png out/images/super-bunny.gif \
   out/images/super-bunny.png out/images/super-bunny-*.{gif,png,webp,jpg} \
   out/images/luna-dog.png out/images/serape-bg.jpg out/images/americas-map.* out/images/americas-real-map.png
 if [ -d out/landing ]; then find out/landing -type f ! -name logo.webp ! -name me-bunny.svg -delete; fi
 
-SIZE_MB=$(du -sm out | cut -f1)
+# Real file sizes: disk blocks would count hundreds of small word clips double, differently on each computer
+SIZE_MB=$(node -e 'const f=require("fs"),p=require("path");const s=d=>f.readdirSync(d,{withFileTypes:true}).reduce((n,e)=>n+(e.isDirectory()?s(p.join(d,e.name)):f.statSync(p.join(d,e.name)).size),0);console.log(Math.ceil(s("out")/1048576))')
 echo "[build-ios] Web files: ${SIZE_MB} MB"
 if [ "$SIZE_MB" -gt "${MAX_APP_MB:-30}" ]; then
   echo "[build-ios] Stopped: that is over the ${MAX_APP_MB:-30} MB limit. Something large slipped in:" >&2
