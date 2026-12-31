@@ -23,10 +23,10 @@ export default function StatsBar({ streak, lit, coins, spent, onStreak, onCoins 
   const met = minutes >= goal
   const item = "flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-1 text-base font-bold text-slate-900 active:scale-95 transition-transform"
   return (
-    <div className="mx-auto flex w-full max-w-md items-center justify-between gap-2 lg:max-w-xl" data-testid="stats">
+    <div className="mx-auto flex w-full max-w-md items-center gap-3 lg:max-w-xl" data-testid="stats">
       <button onClick={onStreak} data-testid="streak" aria-label={`${streak} day streak. ${lit ? "Today's song is done" : "Finish a song today to add a day"}`} className={item}><span aria-hidden className="text-xl leading-none" style={lit ? undefined : { filter: "grayscale(1)", opacity: 0.55 }}>🔥</span>{streak}</button>
       <button onClick={onCoins} data-testid="coins" aria-label={`${coins} coins. Open the bunny's closet`} className={item}><span aria-hidden className="text-xl leading-none">💰</span>{coins.toLocaleString()}</button>
-      <button onClick={() => showGoal(true)} data-testid="week-time" aria-label={`${minutes} of ${goal} minutes ${when}. Change your goal`} className={item}>
+      <button onClick={() => showGoal(true)} data-testid="week-time" aria-label={`${minutes} of ${goal} minutes ${when}. Change your goal`} className={`${item} ml-auto`}>
         <span aria-hidden className="text-xl leading-none">⏱️</span>
         <span>
           <span className="block leading-tight">{minutes}<span className="text-sm font-semibold text-slate-600">/{goal} min</span> <span className="text-[11px] font-semibold text-slate-600">{when}</span></span>

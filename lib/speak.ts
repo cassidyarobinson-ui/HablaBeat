@@ -9,12 +9,15 @@ export const canSpeak = () => typeof window !== "undefined" && (native() || web(
 
 export function stopSpeaking() {
   if (typeof window === "undefined") return
+  asked++
   if (native()) void Native.stop().catch(() => {})
   else if (web()) speechSynthesis.cancel()
 }
 
 const RATE = 0.85
 let current: SpeechSynthesisUtterance | null = null
+// Goes up with every word, so an older one that is still waiting gives way
+let asked = 0
 
 /** Reads a Spanish word aloud. */
 export function speak(text: string) {
@@ -40,22 +43,29 @@ function pickVoice(): SpeechSynthesisVoice | undefined {
   return spanish.sort((a, b) => rank(a) - rank(b))[0]
 }
 
-// The list of voices arrives a moment after the page opens. Ask early, so the first card has the right one.
+// The list of voices arrives a moment after a page first asks for it. Ask as soon as the app opens.
 if (web()) speechSynthesis.getVoices()
 
-function speakOnWeb(text: string, waited = false) {
+/** Waits for a Spanish voice. Without one, a computer reads the word as if it were English, so it stays quiet instead. */
+function speakOnWeb(text: string) {
   if (!web()) return
-  if (!waited && speechSynthesis.getVoices().length === 0) {
-    let done = false
-    const go = () => { if (!done) { done = true; speechSynthesis.removeEventListener("voiceschanged", go); speakOnWeb(text, true) } }
-    speechSynthesis.addEventListener("voiceschanged", go)
-    setTimeout(go, 400)
-    return
+  const mine = ++asked
+  const started = Date.now()
+  const go = () => {
+    if (mine !== asked) return // another card was tapped, or the sound was stopped
+    const voice = pickVoice()
+    if (voice) say(text, voice)
+    else if (Date.now() - started < 4000) setTimeout(go, 80)
+    // Some Android browsers never list their voices but do follow the language
+    else if (/Android/i.test(navigator.userAgent) && speechSynthesis.getVoices().length === 0) say(text)
   }
+  go()
+}
+
+function say(text: string, voice?: SpeechSynthesisVoice) {
   const u = new SpeechSynthesisUtterance(text)
-  const voice = pickVoice()
   if (voice) u.voice = voice
-  u.lang = voice?.lang ?? "es-MX"
+  u.lang = voice?.lang.replace("_", "-") ?? "es-MX"
   u.rate = RATE
   current = u // Safari can drop a word that nothing holds on to
   // Safari can also drop a word that starts in the same moment another is cancelled

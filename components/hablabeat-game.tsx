@@ -3419,28 +3419,7 @@ export default function HablaBeat() {
               </button>
             )}
             {reminderOpen && <ReminderScreen onNext={() => { markAsked(); setReminderOpen(false) }} />}
-            <h2 className="mb-2 px-1 text-lg font-bold text-gray-900 [&:not(:first-child)]:mt-5">Favorites</h2>
-            <div className="rounded-2xl bg-white overflow-hidden" data-testid="favorites" style={{ border: "1px solid #dfe7f3" }}>
-              {favoriteSongs.size === 0 && <p className="px-4 py-4 text-gray-700">Tap the ☆ next to a song title to keep it here.</p>}
-              {allSongs.filter((x) => favoriteSongs.has(x.number)).slice(0, allFavorites ? undefined : 5).map((x) => {
-                const cat = curriculumData.find((c) => c.sections.some((sec) => sec.songs.some((y: any) => y.number === x.number)))!
-                const sec = cat.sections.find((q) => q.songs.some((y: any) => y.number === x.number))!
-                return (
-                  <div key={x.number} className="flex items-center border-b border-gray-100">
-                    <button onClick={() => handlePlayDDR(x.id, cat.id, sec.id)} className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 pl-3 text-left active:bg-gray-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/images/backgrounds/song-${x.number}.webp`} alt="" loading="lazy" className="h-10 w-10 flex-shrink-0 rounded-xl object-cover" />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-bold text-gray-900">{x.title}</span><span className="block truncate text-sm text-gray-700">{(sec as any).country}</span></span>
-                      <span aria-hidden className="font-bold" style={{ color: "#0A75D3" }}>▶</span>
-                    </button>
-                    <button onClick={() => toggleFavorite(x.number)} aria-label={`Remove ${x.title} from Favorites`} className="grid h-12 w-12 flex-shrink-0 place-items-center text-xl">🌟</button>
-                  </div>
-                )
-              })}
-              {favoriteSongs.size > 5 && !allFavorites && <button onClick={() => setAllFavorites(true)} className="w-full min-h-[48px] border-b border-gray-100 font-bold text-gray-800">Show all {favoriteSongs.size}</button>}
-              <button onClick={() => { setHomeView("all"); window.scrollTo(0, 0) }} className="flex w-full min-h-[52px] items-center px-4 text-left font-bold active:bg-gray-100" style={{ color: "#0A5CA8" }}><span className="flex-1">See all {allSongs.length} songs</span><span aria-hidden>›</span></button>
-            </div>
-            <h2 className="text-lg font-bold text-gray-900 mt-6 px-1">Passport</h2>
+            <h2 className="text-lg font-bold text-gray-900 px-1 [&:not(:first-child)]:mt-6">Passport</h2>
             <p className="text-sm font-medium text-gray-700 mb-3 px-1">Finish every song in a country to stamp it. 💰 is your best score there.</p>
             <ul className="grid grid-cols-4 gap-x-2 gap-y-4" data-testid="passport-grid">
               {countries.map(c => {
@@ -3490,6 +3469,27 @@ export default function HablaBeat() {
               )
             })()}
 
+            <h2 className="mb-2 px-1 text-lg font-bold text-gray-900 mt-8">Favorites</h2>
+            <div className="rounded-2xl bg-white overflow-hidden" data-testid="favorites" style={{ border: "1px solid #dfe7f3" }}>
+              {favoriteSongs.size === 0 && <p className="px-4 py-4 text-gray-700">Tap the ☆ next to a song title to keep it here.</p>}
+              {allSongs.filter((x) => favoriteSongs.has(x.number)).slice(0, allFavorites ? undefined : 5).map((x) => {
+                const cat = curriculumData.find((c) => c.sections.some((sec) => sec.songs.some((y: any) => y.number === x.number)))!
+                const sec = cat.sections.find((q) => q.songs.some((y: any) => y.number === x.number))!
+                return (
+                  <div key={x.number} className="flex items-center border-b border-gray-100">
+                    <button onClick={() => handlePlayDDR(x.id, cat.id, sec.id)} className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 pl-3 text-left active:bg-gray-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/images/backgrounds/song-${x.number}.webp`} alt="" loading="lazy" className="h-10 w-10 flex-shrink-0 rounded-xl object-cover" />
+                      <span className="min-w-0 flex-1"><span className="block truncate font-bold text-gray-900">{x.title}</span><span className="block truncate text-sm text-gray-700">{(sec as any).country}</span></span>
+                      <span aria-hidden className="font-bold" style={{ color: "#0A75D3" }}>▶</span>
+                    </button>
+                    <button onClick={() => toggleFavorite(x.number)} aria-label={`Remove ${x.title} from Favorites`} className="grid h-12 w-12 flex-shrink-0 place-items-center text-xl">🌟</button>
+                  </div>
+                )
+              })}
+              {favoriteSongs.size > 5 && !allFavorites && <button onClick={() => setAllFavorites(true)} className="w-full min-h-[48px] border-b border-gray-100 font-bold text-gray-800">Show all {favoriteSongs.size}</button>}
+              <button onClick={() => { setHomeView("all"); window.scrollTo(0, 0) }} className="flex w-full min-h-[52px] items-center px-4 text-left font-bold active:bg-gray-100" style={{ color: "#0A5CA8" }}><span className="flex-1">See all {allSongs.length} songs</span><span aria-hidden>›</span></button>
+            </div>
             <h2 className="text-lg font-bold text-gray-900 mt-6 mb-2 px-1">Best scores</h2>
             {(() => {
               const ranked = Object.entries(popHighScores)
