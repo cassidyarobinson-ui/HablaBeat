@@ -20,7 +20,6 @@ export const NOTE = "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 
 const Note = ({ color }: { color: string }) => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={NOTE} /></svg>
 )
-const Check = () => <span aria-hidden className="font-black text-green-700">✓</span>
 
 export type ExploreProps = {
   stops: Stop[]
@@ -39,6 +38,8 @@ export type ExploreProps = {
   onPick: (song: number) => void
   onPlay: (song: number) => void
   onSing: (song: number) => void
+  /** Two players on one computer. */
+  onDuel: (song: number) => void
   /** The bonus game, for the country on screen unless another is named. */
   onExplorer: (country?: string) => void
   onFavorite: (song: number) => void
@@ -175,6 +176,7 @@ function StopWide(p: ExploreProps) {
                         <div className="relative mt-2.5 flex gap-2">
                           <button data-pad-first="" onClick={() => p.onPlay(s.number)} className="min-h-[52px] flex-1 rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> Play</button>
                           <button onClick={() => p.onSing(s.number)} aria-label="Sing it" className="min-h-[52px] w-14 rounded-2xl bg-white text-2xl lg:min-h-[46px] active:scale-95 transition-transform" style={{ border: "2px solid #0A75D3" }}>🎤</button>
+                          <button onClick={() => p.onDuel(s.number)} className="min-h-[52px] whitespace-nowrap rounded-2xl bg-white px-4 text-base font-bold lg:min-h-[46px] active:scale-95 transition-transform" style={{ border: "2px solid #0A75D3", color: "#0A5CA8" }}><span aria-hidden>👯</span> 2 players</button>
                         </div>
                       </div>
                     </li>
@@ -185,7 +187,7 @@ function StopWide(p: ExploreProps) {
                     <span className="relative z-[1] ml-2.5 bg-white py-0.5"><Note color="#64748b" /></span>
                     <span className="min-w-0 flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2.5">
                       <span className="block font-semibold leading-tight">{i + 1}. {s.title}</span>
-                      <span className="flex items-center gap-1.5 text-sm text-slate-600">{done ? <><Check /> Completed</> : p.topics[s.number]}</span>
+                      <span className="flex items-center gap-1.5 text-sm text-slate-600">{p.topics[s.number]}</span>
                     </span>
                   </>
                 )
@@ -194,7 +196,7 @@ function StopWide(p: ExploreProps) {
                     {rail}
                       <button onClick={() => p.onPick(s.number)} className="flex min-h-[48px] w-full items-center gap-3 text-left lg:min-h-[38px] active:scale-[.98] transition-transform">
                         {text}
-                        {done && <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-green-700 text-sm font-bold text-white">✓</span>}
+                        {done && <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[17px] leading-none" style={{ border: "2px solid #f2b93b" }}>🏆</span>}
                       </button>
                   </li>
                 )

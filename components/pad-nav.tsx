@@ -14,7 +14,7 @@ export const PAD_AT = "hablabeat-pad-at"
  * While a song or game is using the arrows it stays out of the way; standing on two opposite arrows pauses.
  *
  * Screens work without any markup. These attributes fine-tune them:
- *   data-pad-own      the arrows belong to this game right now
+ *   data-pad-own      the arrows belong to this game right now ("duel": two players, so it watches for its own pause)
  *   data-pad-pause    the button that pauses or leaves that game
  *   data-pad-layer    a pop-up that covers the screen (fixed ones are found by themselves)
  *   data-pad-first    what is highlighted when the screen opens
@@ -238,7 +238,7 @@ export default function PadNav() {
         if (b === "select") return find(document.body, "[data-pad-pause]")?.click()
         if (b === "start") return
         held.add(b)
-        if (held.has(OPPOSITE[b]) && !(b === "left" || b === "right" ? document.querySelector('[data-pad-own="run"]') : null)) after("pause", HOLD_TO_PAUSE, () => { if (owned()) { locked = true; find(document.body, "[data-pad-pause]")?.click() } })
+        if (held.has(OPPOSITE[b]) && !document.querySelector('[data-pad-own="duel"]') && !(b === "left" || b === "right" ? document.querySelector('[data-pad-own="run"]') : null)) after("pause", HOLD_TO_PAUSE, () => { if (owned()) { locked = true; find(document.body, "[data-pad-pause]")?.click() } })
         return
       }
       if (b !== "start" && b !== "select") held.add(b)
@@ -276,7 +276,7 @@ export default function PadNav() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
-      if (e.metaKey || e.ctrlKey || e.altKey || target?.closest('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])')) return
+      if (e.metaKey || e.ctrlKey || e.altKey || target?.closest?.('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])')) return
       const dir = KEYS[e.key]
       if (owned()) { if (dir && !e.repeat) down(dir); return }
       const b: PadButton | undefined = dir ?? (on && (e.key === "Enter" || e.key === " ") ? "start" : on && e.key === "Escape" ? "select" : undefined)

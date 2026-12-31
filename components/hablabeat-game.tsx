@@ -12,6 +12,7 @@ import { SONG_FLY_DATA } from "@/lib/song-fly-data"
 import { trackStart, trackComplete } from "@/lib/client/track"
 
 const DDRGame = dynamic(() => import("@/components/ddr-game"), { ssr: false })
+const DuelGame = dynamic(() => import("@/components/duel-game"), { ssr: false })
 const VisualizerView = dynamic(() => import("@/components/visualizer-view"), { ssr: false })
 const SingModeView = dynamic(() => import("@/components/sing-mode-view"), { ssr: false })
 const SongFly      = dynamic(() => import("@/components/song-fly"),      { ssr: false })
@@ -1642,7 +1643,7 @@ export default function HablaBeat() {
     return () => { clearTimeout(fadeTimer); clearTimeout(hideTimer) }
   }, [])
 
-  const [currentView, setCurrentView] = useState<"songs" | "player" | "coins" | "ddr" | "dance" | "leaderboard" | "song">("songs")
+  const [currentView, setCurrentView] = useState<"songs" | "player" | "coins" | "ddr" | "duel" | "dance" | "leaderboard" | "song">("songs")
   const [danceSelectedIndex, setDanceSelectedIndex] = useState(0)
   const [launchedFromDance, setLaunchedFromDance] = useState(false)
   const [songPageSource, setSongPageSource] = useState<"songs" | "dance">("songs")
@@ -2783,6 +2784,8 @@ export default function HablaBeat() {
     )
   }
 
+  if (currentView === "duel" && currentSong) return <DuelGame songNumber={currentSong.number} songTitle={currentSong.title} onBack={() => setCurrentView("songs")} />
+
   // DDR Game View
   if (currentView === "ddr" && currentSong && selectedLanguage === "spanish") {
     return (
@@ -3785,6 +3788,7 @@ export default function HablaBeat() {
           }}
           onPlay={(n) => { setFocusedSongNumber(null); handlePlayDDR(songOf(n).id, missionCat.id, missionSec.id) }}
           onSing={(n) => handlePlaySong(songOf(n).id, missionCat.id, missionSec.id)}
+          onDuel={(n) => { setFocusedSongNumber(n); handlePlayDDR(songOf(n).id, missionCat.id, missionSec.id); setCurrentView("duel") }}
           onExplorer={(country) => setLunaWorldCountry(country ?? missionCountry)}
           onFavorite={toggleFavorite}
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}

@@ -64,7 +64,7 @@ export function getRawPressedInputs(gp: Gamepad): string[] {
 /**
  * Read pad state using a custom mapping (if available) or fall back to defaults.
  */
-function readPadState(gp: Gamepad, debug: boolean = false, mapping: PadMapping | null = null): Record<PadButton, boolean> {
+export function readPadState(gp: Gamepad, debug: boolean = false, mapping: PadMapping | null = null): Record<PadButton, boolean> {
   const b = gp.buttons
   const axes = gp.axes
 

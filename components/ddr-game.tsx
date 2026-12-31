@@ -36,14 +36,14 @@ interface KaraokeLine {
   words: KaraokeWord[]
 }
 
-interface TimingData {
+export interface TimingData {
   songNumber: number
   title: string
   audioUrl: string
   lyrics: KaraokeLine[]
 }
 
-interface Note {
+export interface Note {
   text: string
   english: string
   timestamp: number
@@ -224,13 +224,13 @@ const GAME_CATALOG = [
 ]
 
 // Constants
-const NOTE_TRAVEL_TIME = 3.0
-const HIT_LINE_POSITION = 0.88
-const HIT_WINDOWS = { PERFECT: 0.12, GOOD: 0.22, MISS: 0.35 }
+export const NOTE_TRAVEL_TIME = 3.0
+export const HIT_LINE_POSITION = 0.88
+export const HIT_WINDOWS = { PERFECT: 0.12, GOOD: 0.22, MISS: 0.35 }
 // Lane colors: left=Green, down=Red, up=Yellow, right=Purple
 const LANE_COLORS = ["bg-green-500", "bg-red-500", "bg-yellow-400", "bg-purple-500"]
 const LANE_TEXT_COLORS = ["text-green-500", "text-red-500", "text-yellow-400", "text-purple-500"]
-const LANE_HEX = ["#22c55e", "#ef4444", "#facc15", "#a855f7"]
+export const LANE_HEX = ["#22c55e", "#ef4444", "#facc15", "#a855f7"]
 
 // Keywords per song for "Key Words" mode — words as they appear in the lyrics (lowercase, no punctuation)
 const SONG_KEYWORDS: Record<number, Set<string>> = {
@@ -302,6 +302,54 @@ const SONG_KEYWORDS: Record<number, Set<string>> = {
   48: new Set(["por","para","lo","dicen","se","allí","amor","razón","uso","con","corazón","este","regalo","es","ti","pero","compré","ella","sí","trabajo","ayudar","hago","necesidad","quién","esto","qué","hiciste","mí","viajamos","españa","caminamos","centro","también","soñar","ganar","favor","vida","cambia","salida","memorizas","solo","cantas","hoy","son","parte","oy","canta","frases","repítelas","bien","usas","sin","estrés"]),
   49: new Set(["alegra","aquí","conmigo","feliz","siempre","bueno","emoción","creo","malo","mentiras","digas","espero","quiero","ojalá","vengas","usar","subjuntivo","deseos","dudas","muy","natural","sea","verdad","estés","seas","con"]),
   50: new Set(["onda","padre","órale","manches","guay","chévere","bacán","vale","aguas","frases","vas","encajar","feliz","también","libro","amigo","bien","chido","rollo","ruido","serio","va","creo","ajá","jerga","lugar","hablas","flow","natural","hablar","méxico","españa","chile","perú","eres","tú","bueno","parte","club","sí","ahora","hablo","viviera","cancún","preguntan","aprendiste","fácil","rola","listo"]),
+}
+
+/** A song's steps: its key words, with extra arrows in the long gaps. */
+export function songNotes(timingData: TimingData, songNumber: number): Note[] {
+  const keywordSet = SONG_KEYWORDS[songNumber] ?? null
+  const stripPunct = (s: string) => s.replace(/[^a-záéíóúüñ]/gi, "").toLowerCase()
+  // Alphabet world (songs 1-3) restricts notes to actual Spanish letters /
+  // digraphs (a-z, ñ, ch, ll, rr) so tap prompts say letters instead of
+  // filler lyrics like "arriba" or "abajo".
+  const isAlphabetSong = songNumber >= 1 && songNumber <= 3
+  const isSpanishLetter = (s: string) => /^[a-záéíóúüñ]$|^(ch|ll|rr)$/i.test(s)
+
+  // Collect all word notes first (without lane assignment)
+  const wordNotes: Omit<Note, "lane">[] = []
+  timingData.lyrics.forEach((line, lineIndex) => {
+    line.words.forEach((word, wordIndex) => {
+      // A few lyrics have a word with no time; it can't be a note.
+      if (!Number.isFinite(word.timestamp)) return
+      if (keywordSet) {
+        const stripped = stripPunct(word.text)
+        if (!keywordSet.has(stripped)) return
+        if (isAlphabetSong) {
+          if (!isSpanishLetter(stripped)) return
+        } else if (stripped.length <= 1 && line.words.length > 1) {
+          return
+        }
+      }
+      wordNotes.push({
+        text: word.text,
+        english: translateWord(word.text),
+        timestamp: word.timestamp,
+        duration: word.duration,
+        hit: false,
+        missed: false,
+        id: `${lineIndex}-${wordIndex}`,
+      })
+    })
+  })
+
+  // Generate rhythmic lane pattern instead of sequential modulo
+  const lanePattern = generateLanePattern(wordNotes.length)
+  const allNotes: Note[] = wordNotes.map((note, i) => ({
+    ...note,
+    lane: lanePattern[i],
+  }))
+
+  // Fill gaps with groove notes (especially useful in Keywords mode)
+  return fillGaps(allNotes)
 }
 
 export default function DDRGame({ songNumber, songTitle, userName = "", userPhoto = "", totalChallengesSent = 0, challengesWon = 0, dailyStreak = 0, totalVocabBank = 0, bestFlow = 0, initialChallengePhone = "", onBack, onNextSong, celebrating = false, onContinue, place = "", onGameEnd, onChallengeSent, activeTheme = "theme-default", activePointer = "pointer-bunny", storeOwned = ["pointer-bunny"], onEquipTheme, onEquipPointer, danceMode = false, onOpenBank, onRecallCoins }: DDRGameProps) {
@@ -435,55 +483,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
     return 1.0                           // normal / fast
   }, [speed])
 
-  // Create notes from timing data — filters to keywords only when in keywords mode
-  const createNotes = useCallback((): Note[] => {
-    if (!timingData) return []
-
-    const keywordSet = SONG_KEYWORDS[songNumber] ?? null
-    const stripPunct = (s: string) => s.replace(/[^a-záéíóúüñ]/gi, "").toLowerCase()
-    // Alphabet world (songs 1-3) restricts notes to actual Spanish letters /
-    // digraphs (a-z, ñ, ch, ll, rr) so tap prompts say letters instead of
-    // filler lyrics like "arriba" or "abajo".
-    const isAlphabetSong = songNumber >= 1 && songNumber <= 3
-    const isSpanishLetter = (s: string) => /^[a-záéíóúüñ]$|^(ch|ll|rr)$/i.test(s)
-
-    // Collect all word notes first (without lane assignment)
-    const wordNotes: Omit<Note, "lane">[] = []
-    timingData.lyrics.forEach((line, lineIndex) => {
-      line.words.forEach((word, wordIndex) => {
-        // A few lyrics have a word with no time; it can't be a note.
-        if (!Number.isFinite(word.timestamp)) return
-        if (keywordSet) {
-          const stripped = stripPunct(word.text)
-          if (!keywordSet.has(stripped)) return
-          if (isAlphabetSong) {
-            if (!isSpanishLetter(stripped)) return
-          } else if (stripped.length <= 1 && line.words.length > 1) {
-            return
-          }
-        }
-        wordNotes.push({
-          text: word.text,
-          english: translateWord(word.text),
-          timestamp: word.timestamp,
-          duration: word.duration,
-          hit: false,
-          missed: false,
-          id: `${lineIndex}-${wordIndex}`,
-        })
-      })
-    })
-
-    // Generate rhythmic lane pattern instead of sequential modulo
-    const lanePattern = generateLanePattern(wordNotes.length)
-    const allNotes: Note[] = wordNotes.map((note, i) => ({
-      ...note,
-      lane: lanePattern[i],
-    }))
-
-    // Fill gaps with groove notes (especially useful in Keywords mode)
-    return fillGaps(allNotes)
-  }, [timingData, speed, songNumber])
+  const createNotes = useCallback((): Note[] => (timingData ? songNotes(timingData, songNumber) : []), [timingData, songNumber])
 
   const clearFade = () => {
     if (fadeTimerRef.current) clearInterval(fadeTimerRef.current)
