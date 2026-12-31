@@ -22,7 +22,7 @@ import { SectionCards } from "@/components/vocab-cards-view"
 import ExploreView from "@/components/explore-view"
 import ReviewRow from "./review-row"
 import StatsBar from "./stats-bar"
-import { showGoal, timeSpent, useGoal } from "@/lib/time-goal"
+import { timeSpent } from "@/lib/time-goal"
 import BunnyCloset from "./bunny-closet"
 import RecallTest from "./recall-test"
 import CelebrationView, { clock, ReminderScreen, type Celebration } from "./celebrations"
@@ -1723,7 +1723,6 @@ export default function HablaBeat() {
     const id = setInterval(tick, 30_000)
     return () => clearInterval(id)
   }, [])
-  const timeGoal = useGoal()
   // Hydrate favorites from localStorage once on mount
   useEffect(() => {
     try {
@@ -3395,47 +3394,32 @@ export default function HablaBeat() {
         "Paraguay": "py", "Uruguay": "uy", "Chile": "cl", "Argentina": "ar",
       }
       const INK = "#1e3a8a"
-      const countryAgg: Record<string, { flag: string; total: number; done: number; firstSong: number }> = {}
+      const countryAgg: Record<string, { flag: string; total: number; done: number; firstSong: number; best: number }> = {}
       for (const [numStr, data] of Object.entries(SONG_COUNTRY_MAP)) {
         const num = Number(numStr)
         const c = data.country
-        if (!countryAgg[c]) countryAgg[c] = { flag: data.flag, total: 0, done: 0, firstSong: num }
+        if (!countryAgg[c]) countryAgg[c] = { flag: data.flag, total: 0, done: 0, firstSong: num, best: 0 }
         countryAgg[c].total += 1
+        countryAgg[c].best = Math.max(countryAgg[c].best, popHighScores[num] ?? 0)
         if ((popHighScores[num] ?? 0) > 0) countryAgg[c].done += 1
         if (num < countryAgg[c].firstSong) countryAgg[c].firstSong = num
       }
       const countries = Object.entries(countryAgg).map(([country, s]) => ({
         country, ...s, stamped: s.done === s.total && s.total > 0,
       }))
-      const stampedCount = countries.filter(c => c.stamped).length
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(180deg, #f5f7fb 0%, #ffffff 100%)" }}>
           <TabHeader title={<ProgressTitle />} tab="passport" />
           <div className="px-4 pt-4 pb-28 max-w-md lg:max-w-5xl mx-auto">
             <div className="lg:grid lg:grid-cols-2 lg:gap-10">
             <section>
-            <div className="grid grid-cols-3 rounded-2xl py-4 mb-3 text-center" data-testid="passport-summary" style={{ background: "#e9eefb", border: `1.5px solid ${INK}40`, color: INK }}>
-              {[
-                [stampedCount, countries.length, "Stamps"],
-                [countries.reduce((n, c) => n + c.done, 0), allSongs.length, "Songs"],
-                [dailyStreak, null, dailyStreak === 1 ? "Day streak" : "Days streak"],
-              ].map(([n, of, label]) => (
-                <div key={label as string}>
-                  <div className="font-bold text-3xl leading-none">{n}{of != null && <span className="text-base font-bold"> / {of}</span>}</div>
-                  <div className="text-sm font-bold mt-1.5">{label}</div>
-                </div>
-              ))}
-            </div>
-            <button onClick={() => showGoal(true)} data-testid="goal-row" className="mb-2 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold text-gray-900" style={{ border: "1px solid #dfe7f3" }}>
-              <span aria-hidden>⏱️</span><span className="flex-1">Time goal</span><span className="font-semibold text-gray-700">{timeGoal[timeGoal.per]} min a {timeGoal.per}</span><span aria-hidden className="text-xl font-bold text-gray-700">›</span>
-            </button>
             {canRemind() && (
               <button onClick={() => setReminderOpen(true)} data-testid="reminder-row" className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold text-gray-900" style={{ border: "1px solid #dfe7f3" }}>
                 <span aria-hidden>⏰</span><span className="flex-1">Daily reminder</span><span className="font-semibold text-gray-700">{getReminder() ? clock(getReminder()!) : "Off"}</span><span aria-hidden className="text-xl font-bold text-gray-700">›</span>
               </button>
             )}
             {reminderOpen && <ReminderScreen onNext={() => { markAsked(); setReminderOpen(false) }} />}
-            <h2 className="text-lg font-bold text-gray-900 mt-5 mb-2 px-1">Favorites</h2>
+            <h2 className="mb-2 px-1 text-lg font-bold text-gray-900 [&:not(:first-child)]:mt-5">Favorites</h2>
             <div className="rounded-2xl bg-white overflow-hidden" data-testid="favorites" style={{ border: "1px solid #dfe7f3" }}>
               {favoriteSongs.size === 0 && <p className="px-4 py-4 text-gray-700">Tap the ☆ next to a song title to keep it here.</p>}
               {allSongs.filter((x) => favoriteSongs.has(x.number)).slice(0, allFavorites ? undefined : 5).map((x) => {
@@ -3456,128 +3440,52 @@ export default function HablaBeat() {
               {favoriteSongs.size > 5 && !allFavorites && <button onClick={() => setAllFavorites(true)} className="w-full min-h-[48px] border-b border-gray-100 font-bold text-gray-800">Show all {favoriteSongs.size}</button>}
               <button onClick={() => { setHomeView("all"); window.scrollTo(0, 0) }} className="flex w-full min-h-[52px] items-center px-4 text-left font-bold active:bg-gray-100" style={{ color: "#0A5CA8" }}><span className="flex-1">See all {allSongs.length} songs</span><span aria-hidden>›</span></button>
             </div>
-            <h2 className="text-lg font-bold text-gray-900 mt-6 px-1">Stamps</h2>
-            <p className="text-sm font-medium text-gray-700 mb-3 px-1">Finish every song in a country to earn its stamp.</p>
-            <div className="grid grid-cols-3 gap-3">
+            <h2 className="text-lg font-bold text-gray-900 mt-6 px-1">Passport</h2>
+            <p className="text-sm font-medium text-gray-700 mb-3 px-1">Finish every song in a country to stamp it. 💰 is your best score there.</p>
+            <ul className="grid grid-cols-4 gap-x-2 gap-y-4" data-testid="passport-grid">
               {countries.map(c => {
                 const code = COUNTRY_CODE[c.country]
                 const outlineUrl = code ? `/images/countries/${code}.svg` : null
                 return (
-                  <div key={c.country} className="relative aspect-square rounded-2xl flex flex-col items-center justify-center px-2 py-3" style={{
-                    background: "rgba(255,255,255,0.6)",
-                    border: c.stamped ? `1.5px solid ${INK}` : `1.5px dashed ${INK}40`,
-                    boxShadow: c.stamped ? `0 6px 18px ${INK}30` : undefined,
-                  }}>
-                    {/* Country outline rendered as a CSS mask so it picks up
-                        the dark-blue ink color uniformly. */}
-                    {outlineUrl && (
-                      <div
-                        aria-hidden
-                        style={{
-                          width: "55%",
-                          height: "55%",
-                          backgroundColor: INK,
-                          opacity: c.stamped ? 0.95 : 0.32,
-                          WebkitMaskImage: `url(${outlineUrl})`,
-                          maskImage: `url(${outlineUrl})`,
-                          WebkitMaskRepeat: "no-repeat",
-                          maskRepeat: "no-repeat",
-                          WebkitMaskPosition: "center",
-                          maskPosition: "center",
-                          WebkitMaskSize: "contain",
-                          maskSize: "contain",
-                        }}
-                      />
-                    )}
-                    <span className="font-bold text-[11px] mt-1 text-center leading-tight" style={{ color: INK, opacity: c.stamped ? 1 : 0.75, letterSpacing: "0.02em" }}>
-                      {c.country.toUpperCase()}
-                    </span>
-                    {!c.stamped && <span className="text-xs font-medium text-slate-600">{c.done} of {c.total}</span>}
-                    {c.stamped && (
-                      <span className="absolute -top-1 -right-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: INK, color: "#fff", transform: "rotate(8deg)", letterSpacing: "0.06em" }}>
-                        STAMPED
-                      </span>
-                    )}
-                  </div>
+                  <li key={c.country} aria-label={`${c.country}${c.stamped ? ", stamped" : ""}${c.best > 0 ? `, best score ${c.best}` : ""}`} className="flex flex-col items-center text-center">
+                    <div className="relative grid aspect-square w-full place-items-center rounded-2xl" style={{ background: c.stamped ? "#e9eefb" : "rgba(255,255,255,0.6)", border: c.stamped ? `1.5px solid ${INK}` : `1.5px dashed ${INK}33` }}>
+                      {/* The outline is a mask, so it takes the ink color */}
+                      {outlineUrl && <div aria-hidden style={{ width: "62%", height: "62%", backgroundColor: INK, opacity: c.stamped ? 0.95 : 0.3, WebkitMask: `url(${outlineUrl}) center / contain no-repeat`, mask: `url(${outlineUrl}) center / contain no-repeat` }} />}
+                      {c.stamped && <span aria-hidden className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-[11px] font-black text-white" style={{ background: INK }}>✓</span>}
+                    </div>
+                    <span aria-hidden className="mt-1.5 text-[12px] font-bold leading-tight" style={{ color: INK }}>{c.country}</span>
+                    {c.best > 0 && <span aria-hidden className="mt-0.5 text-[13px] font-bold leading-tight text-gray-900">💰 {c.best}</span>}
+                  </li>
                 )
               })}
-            </div>
+            </ul>
             </section>
 
             <section>
-            <h2 className="text-lg font-bold text-gray-900 mt-8 lg:mt-0 mb-3 px-1">Time practiced</h2>
             {(() => {
               const days = progressRange === "week" ? 7 : 30
-              const today = new Date(); today.setHours(0,0,0,0)
-              const buckets: { date: string; mins: number; label: string }[] = []
-              for (let i = days - 1; i >= 0; i--) {
-                const d = new Date(today); d.setDate(today.getDate() - i)
-                const key = dayKey(d)
-                const secs = dailyTimeSeconds[key] ?? 0
-                const mins = Math.round(secs / 60)
-                const label = progressRange === "week"
-                  ? ["S","M","T","W","T","F","S"][d.getDay()]
-                  : String(d.getDate())
-                buckets.push({ date: key, mins, label })
-              }
-              const max = Math.max(1, ...buckets.map(b => b.mins))
-              const totalMin = buckets.reduce((s,b) => s + b.mins, 0)
-              const activeDays = buckets.filter(b => b.mins > 0).length
-              const avgMin = activeDays > 0 ? Math.round(totalMin / activeDays) : 0
-              const todayMin = buckets[buckets.length - 1].mins
-              const chartH = 140
+              const today = new Date(); today.setHours(0, 0, 0, 0)
+              const bars = Array.from({ length: days }, (_, i) => {
+                const d = new Date(today); d.setDate(today.getDate() - (days - 1 - i))
+                return { key: dayKey(d), mins: Math.round((dailyTimeSeconds[dayKey(d)] ?? 0) / 60), day: "SMTWTFS"[d.getDay()] }
+              })
+              const most = Math.max(1, ...bars.map((b) => b.mins))
+              const total = bars.reduce((n, b) => n + b.mins, 0)
               return (
-                <div className="rounded-2xl px-3 pt-3 pb-2 mb-4" style={{ background: "rgba(74,124,219,0.06)", border: "1px solid rgba(74,124,219,0.18)" }}>
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Today</div>
-                      <div className="font-bold text-2xl text-gray-900 leading-none">{todayMin}<span className="text-sm text-gray-600 font-medium ml-1">min</span></div>
-                      <div className="text-[11px] font-medium text-gray-600 mt-0.5">avg {avgMin} min · {totalMin} min total</div>
-                    </div>
-                    <div className="flex items-center rounded-full p-0.5" style={{ background: "rgba(0,0,0,0.06)" }}>
-                      {(["week","month"] as const).map(r => (
-                        <button key={r} onClick={() => setProgressRange(r)}
-                          className="px-3 py-1 rounded-full text-xs font-bold active:scale-95 transition-all"
-                          style={{
-                            background: progressRange === r ? "#fff" : "transparent",
-                            color: progressRange === r ? "#1e293b" : "#64748b",
-                            boxShadow: progressRange === r ? "0 1px 4px rgba(15,23,42,0.12)" : "none",
-                          }}>
-                          {r === "week" ? "Week" : "Month"}
-                        </button>
+                <div data-testid="time-practiced" className="mt-8 mb-4 px-1 lg:mt-0">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-gray-900">Time practiced</h2>
+                    <div className="flex">
+                      {(["week", "month"] as const).map((r) => (
+                        <button key={r} onClick={() => setProgressRange(r)} aria-pressed={progressRange === r} className="min-h-[44px] px-2.5 text-sm font-bold active:scale-95 transition-transform" style={{ color: progressRange === r ? "#0A5CA8" : "#64748b" }}>{r === "week" ? "Week" : "Month"}</button>
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-end gap-1" style={{ height: chartH }}>
-                    {buckets.map((b, i) => {
-                      const h = b.mins > 0 ? Math.max(4, Math.round((b.mins / max) * (chartH - 18))) : 2
-                      const isToday = i === buckets.length - 1
-                      return (
-                        <div key={b.date} className="flex-1 flex flex-col items-center justify-end gap-1 min-w-0">
-                          <div className="w-full rounded-t-md" style={{
-                            height: h,
-                            background: isToday
-                              ? "linear-gradient(180deg,#fde047,#f59e0b)"
-                              : b.mins > 0 ? "#4a7cdb" : "rgba(0,0,0,0.10)",
-                            opacity: b.mins > 0 || isToday ? 1 : 0.5,
-                          }} />
-                        </div>
-                      )
-                    })}
+                  <p className="text-sm font-medium text-gray-700">{total} min {progressRange === "week" ? "in the last 7 days" : "in the last 30 days"}</p>
+                  <div aria-hidden className={`mt-4 flex h-20 items-end ${days === 7 ? "gap-4" : "gap-1"}`}>
+                    {bars.map((b) => <div key={b.key} className="flex h-full flex-1 items-end justify-center"><span className={`block rounded-full ${days === 7 ? "w-2" : "w-1"}`} style={{ height: b.mins ? `${Math.max(12, (b.mins / most) * 100)}%` : days === 7 ? 8 : 4, background: b.mins ? "#0A75D3" : "#dbe3ee" }} /></div>)}
                   </div>
-                  <div className="flex items-end gap-1 mt-1">
-                    {buckets.map((b, i) => {
-                      const showLabel = progressRange === "week" || i === 0 || i === buckets.length - 1 || (progressRange === "month" && i % 5 === 0)
-                      const isToday = i === buckets.length - 1
-                      return (
-                        <div key={b.date} className="flex-1 text-center min-w-0">
-                          <span className="text-[9px] font-bold tracking-tight" style={{ color: isToday ? "#f59e0b" : "rgba(15,23,42,0.45)" }}>
-                            {showLabel ? b.label : ""}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  {days === 7 && <div aria-hidden className="mt-2 flex gap-4">{bars.map((b, i) => <span key={b.key} className={`flex-1 text-center text-xs ${i === 6 ? "font-bold text-gray-900" : "font-medium text-gray-600"}`}>{b.day}</span>)}</div>}
                 </div>
               )
             })()}
