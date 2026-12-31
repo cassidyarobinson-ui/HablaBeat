@@ -63,7 +63,7 @@ function PhoneNav({ tab, onChange }: Props) {
     return () => cancelAnimationFrame(f)
   }, [at])
   return (
-    <nav aria-label="Main" className="glass-bar fixed inset-x-4 z-40 mx-auto max-w-[420px] rounded-full p-1" style={{ bottom: "max(12px, calc(env(safe-area-inset-bottom) - 12px))" }}>
+    <nav aria-label="Main" data-pad-up='nav[aria-label="Your route"] [aria-current]' className="glass-bar fixed inset-x-4 z-40 mx-auto max-w-[420px] rounded-full p-1" style={{ bottom: "max(12px, calc(env(safe-area-inset-bottom) - 12px))" }}>
       <div className="relative grid grid-cols-4">
         <span aria-hidden className="glass-spot absolute inset-y-0 left-0 w-1/4 rounded-full" style={{ transform: `translateX(${spot * 100}%)` }} />
         {TABS.map((t) => {
@@ -71,12 +71,11 @@ function PhoneNav({ tab, onChange }: Props) {
           return (
             <button key={t.id} aria-current={on ? "page" : undefined}
               onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}
-              className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 text-slate-950 active:scale-90 transition-transform">
-              <svg width="25" height="25" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              aria-label={t.label} className="relative flex min-h-[50px] items-center justify-center text-slate-950 active:scale-90 transition-transform">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 {t.shape}
                 {t.cut && <g fill="none" stroke={on ? "#fff" : "currentColor"}>{t.cut}</g>}
               </svg>
-              <span className={`text-[11px] leading-none ${on ? "font-bold" : "font-medium"}`}>{t.label}</span>
             </button>
           )
         })}

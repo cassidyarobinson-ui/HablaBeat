@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import maplibregl from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
-import { useGamepad, type PadButton } from "@/hooks/use-gamepad"
 
 // ── World nodes with real geographic coordinates ──
 const MAP_NODES: {
@@ -125,9 +124,7 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<{ marker: maplibregl.Marker; category: "nouns" | "verbs"; sectionId: string }[]>([])
   const [activeRegion, setActiveRegion] = useState<"nouns" | "verbs">(MAP_NODES.find((n) => n.sectionId === currentId)?.category ?? "nouns")
-  const [selectedIndex, setSelectedIndex] = useState<number>(-1)
   const activeRegionRef = useRef<"nouns" | "verbs">(activeRegion)
-  const selectedIndexRef = useRef<number>(-1)
   const onSelectSectionRef = useRef(onSelectSection)
   const onHoverSoundRef = useRef(onHoverSound)
   onSelectSectionRef.current = onSelectSection
@@ -174,20 +171,6 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
 
   // Keep refs in sync
   activeRegionRef.current = activeRegion
-  selectedIndexRef.current = selectedIndex
-
-  const getActiveNodes = useCallback(() => {
-    return activeRegionRef.current === "nouns" ? NOUN_NODES : VERB_NODES
-  }, [])
-
-  // Highlight selected marker, un-highlight others
-  const highlightMarker = useCallback((index: number) => {
-    const nodes = getActiveNodes()
-    markersRef.current.forEach(({ marker, category, sectionId }) => {
-      const picked = category === activeRegionRef.current && nodes[index]?.sectionId === sectionId
-      marker.getElement().classList.toggle("is-picked", picked)
-    })
-  }, [getActiveNodes])
 
   const showMarkersForRegion = useCallback((region: "nouns" | "verbs") => {
     markersRef.current.forEach(({ marker, category }) => {
@@ -209,96 +192,9 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
     if (!map) return
     setActiveRegion(region)
     activeRegionRef.current = region
-    setSelectedIndex(-1)
-    selectedIndexRef.current = -1
     showMarkersForRegion(region)
-    markersRef.current.forEach(({ marker }) => marker.getElement().classList.remove("is-picked"))
     fitToRegion(region, { duration: 1200 })
   }, [showMarkersForRegion, fitToRegion])
-
-  // Dance pad navigation
-  // Navigate through ALL nodes in order (nouns then verbs), auto-switching region
-  const navigateToGlobalIndex = useCallback((globalIdx: number) => {
-    const total = MAP_NODES.length
-    const idx = ((globalIdx % total) + total) % total // wrap around
-    const node = MAP_NODES[idx]
-    const targetRegion = node.category === "nouns" ? "nouns" : "verbs"
-
-    // Switch region if needed
-    if (activeRegionRef.current !== targetRegion) {
-      setActiveRegion(targetRegion)
-      activeRegionRef.current = targetRegion
-      showMarkersForRegion(targetRegion)
-      fitToRegion(targetRegion, { duration: 800 })
-      // After region switch animation, highlight and pan to the node
-      setTimeout(() => {
-        const regionNodes = targetRegion === "nouns" ? NOUN_NODES : VERB_NODES
-        const localIdx = regionNodes.findIndex(n => n.sectionId === node.sectionId)
-        setSelectedIndex(localIdx)
-        selectedIndexRef.current = localIdx
-        highlightMarker(localIdx)
-        mapRef.current?.flyTo({ center: [node.lng, node.lat], duration: 600, essential: true })
-      }, 850)
-    } else {
-      const regionNodes = targetRegion === "nouns" ? NOUN_NODES : VERB_NODES
-      const localIdx = regionNodes.findIndex(n => n.sectionId === node.sectionId)
-      setSelectedIndex(localIdx)
-      selectedIndexRef.current = localIdx
-      highlightMarker(localIdx)
-      mapRef.current?.flyTo({ center: [node.lng, node.lat], duration: 600, essential: true })
-    }
-  }, [highlightMarker, showMarkersForRegion])
-
-  // Get current global index from active region + selectedIndex
-  const getGlobalIndex = useCallback(() => {
-    if (selectedIndexRef.current < 0) return -1
-    const regionNodes = activeRegionRef.current === "nouns" ? NOUN_NODES : VERB_NODES
-    const node = regionNodes[selectedIndexRef.current]
-    if (!node) return -1
-    return MAP_NODES.findIndex(n => n.sectionId === node.sectionId)
-  }, [])
-
-  const handlePadPress = useCallback((btn: PadButton) => {
-    if (btn === "left") {
-      const globalIdx = getGlobalIndex()
-      navigateToGlobalIndex(globalIdx <= 0 ? MAP_NODES.length - 1 : globalIdx - 1)
-    } else if (btn === "right") {
-      const globalIdx = getGlobalIndex()
-      navigateToGlobalIndex(globalIdx < 0 ? 0 : globalIdx + 1)
-    } else if (btn === "up" || btn === "down") {
-      // Up/Down toggles between Nouns and Verbs
-      const newRegion = activeRegionRef.current === "nouns" ? "verbs" : "nouns"
-      flyTo(newRegion)
-    } else if (btn === "start" || btn === "select") {
-      // Select the current marker — zoom in then open
-      if (selectedIndexRef.current >= 0) {
-        const nodes = getActiveNodes()
-        const node = nodes[selectedIndexRef.current]
-        if (node) zoomAndOpen(node)
-      }
-    }
-  }, [getActiveNodes, getGlobalIndex, navigateToGlobalIndex, flyTo, zoomAndOpen])
-
-  useGamepad({ onPress: handlePadPress, enabled: !openSectionId })
-
-  // Keyboard arrow support for map navigation
-  useEffect(() => {
-    if (openSectionId) return // Don't handle when overlay is open
-    const handler = (e: KeyboardEvent) => {
-      let btn: PadButton | null = null
-      if (e.key === "ArrowLeft") btn = "left"
-      else if (e.key === "ArrowRight") btn = "right"
-      else if (e.key === "ArrowUp") btn = "up"
-      else if (e.key === "ArrowDown") btn = "down"
-      else if (e.key === "Enter" || e.key === " ") btn = "start"
-      else if (e.key === "Escape" || e.key === "Backspace") btn = "select"
-      if (!btn) return
-      e.preventDefault()
-      handlePadPress(btn)
-    }
-    window.addEventListener("keydown", handler)
-    return () => window.removeEventListener("keydown", handler)
-  }, [openSectionId, handlePadPress])
 
   // When overlay opens, disable map interaction and hide markers; restore on close
   const prevOpenRef = useRef(openSectionId)
@@ -397,6 +293,7 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
         el.className = "hb-pin"
         const here = node.sectionId === currentId
         el.classList.toggle("is-here", here)
+        if (here) el.setAttribute("data-pad-first", "")
         el.style.setProperty("--pin", node.bgColor || "#7B1FA2")
         el.setAttribute("aria-label", `${node.label}, ${node.country}, ${stop.status}`)
         const icon = node.verbLetter ? `<span class="hb-letter" style="color:${node.verbStyle?.color}">${node.verbLetter}</span>` : node.icon
@@ -430,33 +327,6 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
     <div className="relative w-full h-full" style={{ minHeight: 400 }}>
       <style>{PIN_CSS}</style>
       <div ref={containerRef} className="w-full h-full" />
-
-      {/* Selected marker name overlay */}
-      {selectedIndex >= 0 && (
-        <div style={{
-          position: "absolute",
-          top: 16,
-          left: "50%",
-          transform: "translateX(-50%)",
-          background: "white",
-          color: "#1e293b",
-          padding: "10px 24px",
-          borderRadius: 16,
-          fontSize: 16,
-          fontWeight: 900,
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          boxShadow: "0 4px 16px rgba(0,0,0,0.15)",
-          zIndex: 10,
-          textAlign: "center",
-          lineHeight: 1.3,
-          border: `3px solid ${activeRegion === "nouns" ? "#2090f0" : "#7020a0"}`,
-          textTransform: "uppercase" as const,
-          letterSpacing: "0.08em",
-        }}>
-          <div>{(activeRegion === "nouns" ? NOUN_NODES : VERB_NODES)[selectedIndex]?.icon} {(activeRegion === "nouns" ? NOUN_NODES : VERB_NODES)[selectedIndex]?.label}</div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>{(activeRegion === "nouns" ? NOUN_NODES : VERB_NODES)[selectedIndex]?.country}</div>
-        </div>
-      )}
 
       {/* Which half of the Americas */}
       <div ref={switchRef} role="group" aria-label="Part of the map" className="absolute right-3 z-10 flex flex-col gap-1.5" style={{ bottom: "max(84px, calc(env(safe-area-inset-bottom) + 60px))" }}>

@@ -51,7 +51,7 @@ export default function SongResults({ place, title, notes, best, coins, children
   const again = words.filter((w) => w.hits / w.total < 0.5).sort((a, b) => b.total - a.total)
   const link = "min-h-[48px] flex-1 rounded-full bg-white font-extrabold active:scale-95 transition-transform"
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center px-5 py-4 text-center text-slate-900" data-testid="results">
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center px-5 py-4 text-center text-slate-900" data-testid="results" data-pad-wait="2500">
       <p className="text-sm font-bold text-slate-700">{place} · {title}</p>
       <div role="img" aria-label={`${stars} of 3 stars`} className="mt-1 flex items-end leading-none">
         {[0, 1, 2].map((i) => <span key={i} aria-hidden className={i === 1 ? "text-6xl" : "text-5xl"} style={i < stars ? undefined : { filter: "grayscale(1)", opacity: 0.3 }}>⭐</span>)}
@@ -68,11 +68,11 @@ export default function SongResults({ place, title, notes, best, coins, children
       )}
       {children}
 
-      {pad && <p className="mt-3 text-sm font-bold">On your pad: → {primary.toLowerCase()}, ← play again</p>}
-      <button onClick={onPrimary} className="mt-4 min-h-[54px] w-full rounded-2xl text-lg font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>{primary}</button>
+      {pad && <p className="mt-3 text-sm font-bold">On your pad: step on ← and → together to pick</p>}
+      <button data-pad-first onClick={onPrimary} className="mt-4 min-h-[54px] w-full rounded-2xl text-lg font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>{primary}</button>
       <div className="mt-2 flex w-full gap-2">
         <button onClick={onAgain} className={link}>Play again</button>
-        <button onClick={onSongs} className={link}>Songs</button>
+        <button data-pad-back onClick={onSongs} className={link}>Songs</button>
       </div>
       {stars < 3 && <button onClick={onSlower} className="mt-1 min-h-[48px] px-4 font-extrabold" style={{ color: "#075AA3" }}>Play again, a little slower</button>}
       <button onClick={onChallenge} className="min-h-[48px] px-4 font-bold" style={{ color: "#075AA3" }}>{challengeText}</button>

@@ -254,3 +254,19 @@ body {
 @media (prefers-reduced-motion: reduce) { .glass-spot { transition: none; } }
 @keyframes paintingIn { from { opacity: 0; } }
 .painting-in { animation: paintingIn 280ms ease-out; }
+
+/* Phones: the song path fades out under the title and above the buttons */
+.song-path { scrollbar-width: none; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
+.song-path::-webkit-scrollbar { display: none; }
+/* Round buttons that sink when pressed */
+.path-node { box-shadow: 0 7px 0 var(--edge), 0 12px 18px rgba(15, 23, 42, .28); transition: transform 90ms, box-shadow 90ms; }
+button:active > .path-node { transform: translateY(6px); box-shadow: 0 1px 0 var(--edge), 0 4px 8px rgba(15, 23, 42, .28); }
+
+/* Where a dance pad is pointing */
+[data-pad-on] { outline: 5px solid #f97316 !important; outline-offset: 3px; }
+[data-pad-on]:has(> .path-node) { outline: none !important; }
+[data-pad-on] > .path-node { outline: 6px solid #f97316; outline-offset: 4px; }
+nav[aria-label="Main"] [data-pad-on] { border-radius: 9999px; outline-offset: -3px; }
+nav[aria-label="Your route"] [data-pad-on] { outline-offset: -4px; }
+.hb-pin[data-pad-on] { outline: none !important; z-index: 9; }
+.hb-pin[data-pad-on] .hb-dot { outline: 5px solid #f97316; outline-offset: 2px; }

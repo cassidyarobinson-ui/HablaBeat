@@ -10,7 +10,7 @@ const COLOR: Record<PadDirection, string> = { left: "#22c55e", down: "#ef4444", 
 const KEYS: Record<string, PadDirection> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }
 
 /** Check a pad works before dancing, and how to get HablaBeat on a TV. */
-export default function DancePadView({ onPickSong }: { onPickSong: () => void }) {
+export default function DancePadView({ onPickSong, doneLabel = "Pick a song" }: { onPickSong: () => void; doneLabel?: string }) {
   const app = isApp()
   const [mapping, setMapping] = useState<PadMapping | null>(null)
   const [setup, setSetup] = useState(false)
@@ -62,8 +62,19 @@ export default function DancePadView({ onPickSong }: { onPickSong: () => void })
               style={{ background: lit === d ? COLOR[d] : "#e8eef8", color: "#0f172a" }}>{PAD_ARROW[d]}</div>
           ))}
         </div>
-        {found && <button onClick={onPickSong} className="w-full min-h-[52px] mt-5 rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Pick a song</button>}
+        {found && <button onClick={onPickSong} className="w-full min-h-[52px] mt-5 rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>{doneLabel}</button>}
         {found === "controller" && <button onClick={() => setSetup(true)} className="w-full min-h-[48px] mt-1 rounded-full font-bold text-gray-700">Wrong arrow lights up? Set up pad</button>}
+      </section>
+
+      <section className={card} style={edge}>
+        <h2 className="font-black">Use the pad for everything</h2>
+        <ul className="mt-2 space-y-1.5 text-gray-800">
+          <li><b>One arrow</b> moves the orange outline.</li>
+          <li><b>← and → together</b> select.</li>
+          <li><b>↑ and ↓ together</b> go back.</li>
+          <li><b>During a song</b>, stand on ← and → until it pauses.</li>
+          <li><b>In the bunny game</b>, ↑ hops, ↓ dives, and ← → run. Stand on ↑ and ↓ to leave.</li>
+        </ul>
       </section>
 
       {app && (

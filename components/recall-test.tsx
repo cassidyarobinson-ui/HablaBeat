@@ -138,11 +138,11 @@ export default function RecallTest({ title, song, practice, daily, onClose, onCo
             </div>
 
             <div className="space-y-2.5">
-              {q.choices.map((c) => {
+              {q.choices.map((c, ci) => {
                 const isAnswer = picked !== null && c === q.answer
                 const isWrong = picked === c && c !== q.answer
                 return (
-                  <button key={c} onClick={() => answer(c)} disabled={picked !== null}
+                  <button key={c} data-pad-first={ci === 0 || undefined} onClick={() => answer(c)} disabled={picked !== null}
                     className="w-full min-h-[54px] px-4 py-3 rounded-2xl font-bold text-lg text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
                     style={{
                       background: isAnswer ? "#dcfce7" : isWrong ? "#fee2e2" : "#ffffff",
@@ -166,14 +166,14 @@ export default function RecallTest({ title, song, practice, daily, onClose, onCo
                     <p className="font-black">{right ? "¡Correcto!" : "Not yet."} {q.word.es} = {q.word.en}</p>
                     {back > 0 && <p>You&apos;ll see it again {back === 1 ? "tomorrow" : `in ${back} days`}.</p>}
                   </div>
-                  <button onClick={next} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>{index + 1 === questions!.length ? "Finish" : "Next word"}</button>
+                  <button data-pad-first onClick={next} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>{index + 1 === questions!.length ? "Finish" : "Next word"}</button>
                 </>
               ) : right ? (
                 <p className="text-center font-black text-lg text-green-800 py-3">✓ Yes! {q.word.es} = {q.word.en}</p>
               ) : (
                 <>
                   <p className="text-center font-bold mb-2">{q.word.es} = {q.word.en}</p>
-                  <button onClick={next} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Got it</button>
+                  <button data-pad-first onClick={next} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Got it</button>
                 </>
               )}
             </div>
@@ -198,7 +198,7 @@ export default function RecallTest({ title, song, practice, daily, onClose, onCo
                 </div>
               )}
             </div>
-            <button onClick={close} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Done</button>
+            <button data-pad-first onClick={close} className="w-full min-h-[52px] rounded-full font-black text-white active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Done</button>
             {song != null && <button onClick={() => setRound((r) => r + 1)} className="w-full min-h-[48px] mt-1 rounded-full font-bold text-gray-700">Test me again</button>}
           </div>
         )}

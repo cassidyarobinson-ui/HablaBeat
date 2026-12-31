@@ -1,8 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { useGamepad } from "@/hooks/use-gamepad"
-import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
 import Bunny from "./bunny"
 import { addDays, dayKey, useDaily } from "@/lib/daily"
 import { getReminder, isPreview, setReminder, type Reminder } from "@/lib/reminders"
@@ -19,23 +17,14 @@ function Screen({ label, background, children }: { label: string; background: st
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.focus() }, [])
   return (
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} data-testid="celebration" className="fixed inset-0 z-[320] safe-screen overflow-y-auto text-slate-900 outline-none" style={{ background }}>
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} data-testid="celebration" data-pad-wait="1500" className="fixed inset-0 z-[320] safe-screen overflow-y-auto text-slate-900 outline-none" style={{ background }}>
       <div className="mx-auto flex min-h-full max-w-md flex-col items-center justify-center px-6 py-6 text-center">{children}</div>
     </div>
   )
 }
 
-/** Lets a dance pad or the → key move on, after a pause so the song's last steps don't. */
-function usePadContinue(go: () => void) {
-  const from = useRef(Date.now())
-  const press = (b: string, keys: string[]) => { if (keys.includes(b) && Date.now() - from.current > 1500) go() }
-  useGamepad({ enabled: true, onPress: (b) => press(b, ["right", "start"]) })
-  useKeyboardNav({ onPress: (b) => press(b, ["right"]) })
-}
-
 function StreakScreen({ streak, saved, onNext }: { streak: number; saved: boolean; onNext: () => void }) {
   const d = useDaily()
-  usePadContinue(onNext)
   const monday = addDays(dayKey(), -((new Date().getDay() + 6) % 7))
   return (
     <Screen label={`${streak} day streak`} background="linear-gradient(#fff7ed,#fed7aa)">
@@ -60,7 +49,7 @@ function StreakScreen({ streak, saved, onNext }: { streak: number; saved: boolea
         <span aria-hidden className="text-3xl">🧊</span>
         <div><h2 className="font-extrabold">{saved ? "We saved your streak" : "One day off is okay"}</h2><p className="text-[15px] font-medium text-slate-700">{saved ? "You missed a day, and it still counts." : "Miss one day a week and your streak stays safe."}</p></div>
       </div>
-      <button onClick={onNext} className={primary} style={blue}>Continue</button>
+      <button data-pad-first data-pad-back onClick={onNext} className={primary} style={blue}>Continue</button>
     </Screen>
   )
 }
@@ -96,7 +85,6 @@ function drawStamp(s: StampInfo): Promise<Blob | null> {
 }
 
 function StampScreen({ stamp, onNext }: { stamp: StampInfo; onNext: () => void }) {
-  usePadContinue(onNext)
   const picture = useRef<Blob | null>(null)
   const [note, setNote] = useState("")
   useEffect(() => { void drawStamp(stamp).then((b) => { picture.current = b }) }, [stamp])
@@ -129,7 +117,7 @@ function StampScreen({ stamp, onNext }: { stamp: StampInfo; onNext: () => void }
       </div>
       <Bunny className="bunny-dance h-28 w-28" />
       <p className="mt-3 font-semibold text-slate-700">{stamp.songs} {stamp.songs === 1 ? "song" : "songs"} · {stamp.stamps} of {stamp.countries} stamps</p>
-      <button onClick={onNext} className={primary} style={blue}>{stamp.next ? `Next stop: ${stamp.next}` : "Continue"}</button>
+      <button data-pad-first data-pad-back onClick={onNext} className={primary} style={blue}>{stamp.next ? `Next stop: ${stamp.next}` : "Continue"}</button>
       <button onClick={share} className="mt-2.5 min-h-[52px] w-full rounded-2xl bg-white text-lg font-black active:scale-95 transition-transform">Share my stamp</button>
       <p aria-live="polite" className="mt-2 min-h-6 font-semibold">{note}</p>
     </Screen>
@@ -145,7 +133,6 @@ export const clock = (r: Reminder) => new Date(2000, 0, 1, r.hour, r.minute).toL
 
 export function ReminderScreen({ onNext }: { onNext: () => void }) {
   const { songDone } = useDaily()
-  usePadContinue(onNext)
   const [saved] = useState(getReminder)
   const [at, setAt] = useState<Reminder>(saved ?? TIMES[1].at)
   const [blocked, setBlocked] = useState(false)
@@ -172,7 +159,7 @@ export function ReminderScreen({ onNext }: { onNext: () => void }) {
       </div>
       {blocked && <p role="alert" className="mt-4 font-semibold">Notifications are off for HablaBeat. You can turn them on in your iPhone&apos;s Settings.</p>}
       {isPreview() && <p className="mt-4 text-sm font-semibold text-slate-700">Preview: reminders only arrive in the iPhone app.</p>}
-      <button disabled={busy} onClick={() => go(at)} className={primary} style={blue}>Remind me</button>
+      <button data-pad-first disabled={busy} onClick={() => go(at)} className={primary} style={blue}>Remind me</button>
       {saved && <button disabled={busy} onClick={() => go(null)} className="mt-1 min-h-[48px] px-6 font-extrabold" style={{ color: "#075AA3" }}>Turn off reminders</button>}
       <button onClick={onNext} className="mt-1 min-h-[48px] px-6 font-extrabold" style={{ color: "#075AA3" }}>{saved ? "Close" : "Not now"}</button>
     </Screen>

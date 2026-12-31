@@ -16,7 +16,7 @@ export type Stop = {
   done: number
 }
 
-const NOTE = "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+export const NOTE = "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
 const Note = ({ color }: { color: string }) => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={NOTE} /></svg>
 )
@@ -39,7 +39,8 @@ export type ExploreProps = {
   onPick: (song: number) => void
   onPlay: (song: number) => void
   onSing: (song: number) => void
-  onExplorer: () => void
+  /** The bonus game, for the country on screen unless another is named. */
+  onExplorer: (country?: string) => void
   onFavorite: (song: number) => void
   onBunny: (at: { x: number; y: number }) => void
   /** This section's flashcards. */
@@ -47,12 +48,8 @@ export type ExploreProps = {
   cards: (song?: { number: number; title: string }) => React.ReactNode
   onMap: () => void
   onPad: () => void
-  streak: number
-  coins: number
-  onCoins: () => void
-  onPassport: () => void
-  /** Today's song is finished. */
-  songDone: boolean
+  /** Streak, coins and this week's time. */
+  stats: React.ReactNode
   /** Today's words, once the song is done. */
   review: React.ReactNode
 }
@@ -100,12 +97,7 @@ function StopWide(p: ExploreProps) {
     <div data-testid="explore" className="relative min-h-[100dvh] pb-28 text-slate-900 lg:pb-[72px]" style={{ background: "linear-gradient(180deg,#ffffff 0%,#eaf4fb 100%)" }}>
       {/* Keeps the page from scrolling under the clock and camera */}
       <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-white" style={{ height: "env(safe-area-inset-top)" }} />
-      <header className="mx-auto flex max-w-md items-center gap-1 px-4 pt-1.5 lg:max-w-5xl lg:pt-2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/landing/logo.webp" alt="HablaBeat" className="h-8 w-auto lg:h-7" />
-        <button onClick={p.onCoins} data-testid="coins" aria-label={`${p.coins} coins. Open the bunny's closet`} className="ml-auto min-h-[44px] rounded-full px-2.5 font-semibold active:scale-95 transition-transform">💰 {p.coins.toLocaleString()}</button>
-        <button onClick={p.onPassport} data-testid="streak" aria-label={`${p.streak} day streak. ${p.songDone ? "Today's song is done" : "Finish a song today to add a day"}`} className="min-h-[44px] rounded-full pl-2 font-semibold active:scale-95 transition-transform"><span style={p.songDone ? undefined : { filter: "grayscale(1)", opacity: 0.55 }}>🔥</span> {p.streak}</button>
-      </header>
+      <header className="px-4 pt-1.5 lg:pt-1">{p.stats}</header>
       {/* The route: one chip per country */}
       <nav aria-label="Your route" ref={strip} className="relative flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-3 lg:px-10 lg:pt-1 lg:pb-3" style={{ scrollbarWidth: "none" }}>
         {stops.map((s, i) => {
@@ -146,7 +138,7 @@ function StopWide(p: ExploreProps) {
               <p className="mt-1.5 font-medium text-slate-800">{stop.flag} Stop {index + 1}: {stop.place}</p>
             </div>
             {!p.bunnyHidden && (
-              <button onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
+              <button data-pad-right="[data-pad-first]" onClick={tapBunny} aria-label={`Watch the bunny in ${stop.country}`} className="absolute bottom-4 right-5 active:scale-90 transition-transform">
                 <Bunny className="h-14 w-14 lg:h-20 lg:w-20" style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.9))" }} />
               </button>
             )}
@@ -181,7 +173,7 @@ function StopWide(p: ExploreProps) {
                         </div>
                         <Bunny className="absolute right-5 top-4 h-12 w-12 max-[350px]:hidden" />
                         <div className="relative mt-2.5 flex gap-2">
-                          <button onClick={() => p.onPlay(s.number)} className="min-h-[52px] flex-1 rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> ¡Vamos!</button>
+                          <button data-pad-first="" onClick={() => p.onPlay(s.number)} className="min-h-[52px] flex-1 rounded-2xl text-lg font-bold lg:min-h-[46px] text-white active:scale-[.98] transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>▶</span> Play</button>
                           <button onClick={() => p.onSing(s.number)} aria-label="Sing it" className="min-h-[52px] w-14 rounded-2xl bg-white text-2xl lg:min-h-[46px] active:scale-95 transition-transform" style={{ border: "2px solid #0A75D3" }}>🎤</button>
                         </div>
                       </div>
@@ -209,10 +201,10 @@ function StopWide(p: ExploreProps) {
               })}
               {/* The bonus game */}
               <li>
-                <button onClick={p.onExplorer} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl lg:min-h-[38px] text-left active:scale-[.98] transition-transform">
+                <button onClick={() => p.onExplorer()} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl lg:min-h-[38px] text-left active:scale-[.98] transition-transform">
                   <span className="ml-2.5 text-2xl leading-none" aria-hidden>🌍</span>
                   <span className="flex-1 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-2.5"><span className="block font-semibold leading-tight">{stop.songs.length + 1}. {stop.place} Explorer</span><span className="text-sm text-slate-600">Bonus game</span></span>
-                  <span className="rounded-full px-4 py-2 text-sm font-semibold lg:py-1.5" style={{ background: "#e6f1fd", color: "#0A5CA8" }}>Play</span>
+                  <span className="rounded-full px-4 py-2 text-sm font-semibold lg:py-1.5" style={{ background: "#e6f1fd", color: "#0A5CA8" }}>Adventure</span>
                 </button>
               </li>
             </ol>

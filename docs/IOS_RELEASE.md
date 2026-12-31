@@ -58,7 +58,7 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 
 **Screen fit**
 - [ ] On a phone with a notch or Dynamic Island: nothing hides behind it, or behind the home bar, on Home, a song, karaoke, results, the world game and the fly games.
-- [ ] On an iPhone SE: ¡Vamos! shows without scrolling.
+- [ ] On an iPhone SE: Play shows without scrolling.
 - [ ] With the largest text size, all screens still fit. (Text in the app does not grow with Dynamic Type.)
 
 **Downloads**
@@ -85,9 +85,10 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 - [ ] Flashcards on a country page: mark a few "I know it", close, reopen the app. The count is still there, and matches the Flashcards tab.
 
 **Dance pad on iPhone (find out whether it works before promising it)**
+- [ ] Pad only, no taps: pick a song, play it, stand on ← and → to pause, Settings, Set up Pad, resume, finish, next song.
+- [ ] One arrow moves the orange outline, ← and → together select, ↑ and ↓ together go back.
 - [ ] Connect the pad (USB adapter or Bluetooth), start a song and step. If nothing happens, iOS doesn't recognize that pad.
-- [ ] Pause → Set up dance pad appears once a step is detected, and each arrow lands in the right lane.
-- [ ] Home → Dance pad: arrows light up as you step.
+- [ ] Pause → Settings → Set up Pad: each arrow lights up, and lands in the right lane.
 - [ ] TV view on: a song turns sideways, and the app is upright again on Songs. Try it with Portrait Lock on too.
 - [ ] TV view off: turning the phone sideways never rotates the app, including right at launch.
 - [ ] On the TV, by HDMI adapter and by Screen Mirroring: steps feel in time with the music.
@@ -99,3 +100,6 @@ du -sh build/HablaBeat.xcarchive/Products/Applications/App.app
 - [ ] Finish a country: the stamp shows, and Share my stamp opens the share sheet with a picture.
 - [ ] Buy an outfit: the bunny wears it on the home screen after reopening the app.
 - [ ] Open song 6 or later on a slow connection: the word match shows, and the song waits for Play.
+
+**Top bar**
+- [ ] Streak, coins and time show on Home, Map, Progress and Flashcards. Tapping the time sets a daily or weekly goal.

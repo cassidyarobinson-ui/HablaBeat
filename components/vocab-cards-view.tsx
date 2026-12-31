@@ -54,7 +54,7 @@ export function SectionCards({ group, small }: { group: Group; small?: boolean }
   const n = countKnown(known, cards)
   return (
     <>
-      {small ? <button onClick={() => setOpen(true)} data-testid="section-tile" aria-label={`${group.title} flashcards. You know ${n} of ${cards.length}`} className={SIDE}><span aria-hidden className="text-xl leading-none">🃏</span><span aria-hidden>Flashcards</span><span aria-hidden className="font-medium text-slate-600">{n} of {cards.length}</span></button> : (
+      {small ? <button onClick={() => setOpen(true)} data-testid="section-tile" aria-label={`${group.title} flashcards. You know ${n} of ${cards.length}`} className={SIDE}><span aria-hidden className="text-xl leading-none">🃏</span><span aria-hidden>Cards</span></button> : (
       <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left lg:mt-2 lg:py-2.5 text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#f3f5f8" }}>
         <span className="text-3xl leading-none" aria-hidden>🃏</span>
         <span className="flex-1 min-w-0">
@@ -202,7 +202,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           <>
             <div className="flex-1 flex flex-col justify-center py-2">
               <div className="relative">
-                <button onClick={() => { setFlipped((f) => !f); if (sound) speak(card.word.es) }} data-testid="card"
+                <button onClick={() => { setFlipped((f) => !f); if (sound) speak(card.word.es) }} data-testid="card" data-pad-focus="[data-pad-first]" data-pad-first={!flipped || undefined}
                   className="w-full min-h-[300px] rounded-3xl px-6 py-14 flex flex-col items-center justify-center text-center active:scale-[0.98] transition-transform"
                   style={{ background: flipped ? "#0A75D3" : "#fff", color: flipped ? "#fff" : "#0f172a", border: "2px solid", borderColor: flipped ? "#0A75D3" : "#cfdcf0" }}>
                   <span lang={englishFirst ? "en" : "es"} className={flipped ? "text-xl font-bold" : `font-bold leading-tight ${front.length > 14 ? "text-3xl" : "text-4xl"}`}>{front}</span>
@@ -223,7 +223,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
             </div>
             <div className={`flex gap-2 ${flipped ? "" : "invisible"}`}>
               <button onClick={() => rate(false)} className={`${big} flex-1 text-gray-900`} style={{ background: "#fff", border: "2px solid #cfdcf0" }}>Still learning</button>
-              <button onClick={() => rate(true)} className={`${big} flex-1 text-white`} style={{ background: "#15803d" }}>I know it</button>
+              <button data-pad-first={flipped || undefined} onClick={() => rate(true)} className={`${big} flex-1 text-white`} style={{ background: "#15803d" }}>I know it</button>
             </div>
           </>
         ) : (

@@ -9,8 +9,6 @@ import dynamic from "next/dynamic"
 const MapboxMap = dynamic(() => import("@/components/mapbox-map"), { ssr: false })
 import { LYRIC_TRANSLATIONS } from "@/lib/lyric-translations"
 import { SONG_FLY_DATA } from "@/lib/song-fly-data"
-import { useGamepad, type PadButton } from "@/hooks/use-gamepad"
-import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
 import { trackStart, trackComplete } from "@/lib/client/track"
 
 const DDRGame = dynamic(() => import("@/components/ddr-game"), { ssr: false })
@@ -23,6 +21,8 @@ const DancePadView = dynamic(() => import("@/components/dance-pad-view"), { ssr:
 import { SectionCards } from "@/components/vocab-cards-view"
 import ExploreView from "@/components/explore-view"
 import ReviewRow from "./review-row"
+import StatsBar from "./stats-bar"
+import { showGoal, timeSpent, useGoal } from "@/lib/time-goal"
 import BunnyCloset from "./bunny-closet"
 import RecallTest from "./recall-test"
 import CelebrationView, { clock, ReminderScreen, type Celebration } from "./celebrations"
@@ -342,7 +342,7 @@ const languages = {
             songs: [
               {
                 id: "unicornio",
-                title: "Unicornio",
+                title: "Animales Del Abecedario",
                 number: 8,
                 playCount: 5,
                 completed: false,
@@ -453,7 +453,7 @@ const languages = {
             color: latinoColors.orange,
             badgeUnlocked: false,
             songs: [
-              { id: "colores", title: "Colores", number: 18, playCount: 0, completed: false, youtubeId: "rlLf4YlGMf0" },
+              { id: "colores", title: "Los Colores", number: 18, playCount: 0, completed: false, youtubeId: "rlLf4YlGMf0" },
             ],
           },
           {
@@ -596,10 +596,10 @@ const languages = {
                 completed: false,
                 youtubeId: "3t70lgDv0oo",
               },
-              { id: "ar-pret", title: "Preterito AR", number: 35, playCount: 0, completed: false, youtubeId: "phbODyPzbFI" },
+              { id: "ar-pret", title: "Pretérito AR", number: 35, playCount: 0, completed: false, youtubeId: "phbODyPzbFI" },
               {
                 id: "er-ir-pret",
-                title: "Preterito ER IR",
+                title: "Pretérito ER IR",
                 number: 36,
                 playCount: 0,
                 completed: false,
@@ -633,7 +633,7 @@ const languages = {
               },
               {
                 id: "imperfecto-irreg",
-                title: "Imperfecto Irregulares",
+                title: "Imperfecto Irregular",
                 number: 39,
                 playCount: 0,
                 completed: false,
@@ -641,7 +641,7 @@ const languages = {
               },
               {
                 id: "imperfecto-preterito",
-                title: "Imperfecto Y Preterito",
+                title: "Imperfecto Y Pretérito",
                 number: 40,
                 playCount: 0,
                 completed: false,
@@ -657,7 +657,7 @@ const languages = {
             color: latinoColors.teal,
             badgeUnlocked: false,
             songs: [
-              { id: "futuro", title: "Futuro", number: 41, playCount: 0, completed: false, youtubeId: "m1tE_FPzaQM" },
+              { id: "futuro", title: "Verbos En Futuro", number: 41, playCount: 0, completed: false, youtubeId: "m1tE_FPzaQM" },
               {
                 id: "futuro-irreg",
                 title: "Futuro Irregular",
@@ -678,7 +678,7 @@ const languages = {
             songs: [
               {
                 id: "condicional",
-                title: "El Conditional",
+                title: "El Condicional",
                 number: 43,
                 playCount: 0,
                 completed: false,
@@ -686,7 +686,7 @@ const languages = {
               },
               {
                 id: "condicional-irreg",
-                title: "El Conditional Irregular",
+                title: "El Condicional Irregular",
                 number: 44,
                 playCount: 0,
                 completed: false,
@@ -712,7 +712,7 @@ const languages = {
               },
               {
                 id: "objeto-directo",
-                title: "Pronombres De Objeto Directo Y Indirecto",
+                title: "Pronombres De Objeto Directo E Indirecto",
                 number: 46,
                 playCount: 0,
                 completed: false,
@@ -746,7 +746,7 @@ const languages = {
               },
               {
                 id: "subjuntivo",
-                title: "El Subjunctivo",
+                title: "El Subjuntivo",
                 number: 49,
                 playCount: 0,
                 completed: false,
@@ -1723,6 +1723,7 @@ export default function HablaBeat() {
     const id = setInterval(tick, 30_000)
     return () => clearInterval(id)
   }, [])
+  const timeGoal = useGoal()
   // Hydrate favorites from localStorage once on mount
   useEffect(() => {
     try {
@@ -1842,180 +1843,9 @@ export default function HablaBeat() {
     if (upNext && isApp() && navigator.onLine) void downloadSong(upNext, { first: false })
   }, [upNext])
 
-  // ── Gamepad / dance mat navigation on hub screens ──
-  const navViews = ["songs", "coins", "dance", "song"] as const
-  // Lists and the pad page handle their own input; a step there must not open a country.
-  const isOnHub = celebrations.length === 0 && !review && !reminderOpen && navViews.includes(currentView as any) && (currentView !== "songs" || homeView === "map" || homeView === "dashboard")
-
   const [danceLaunchPending, setDanceLaunchPending] = useState(false)
   const [danceArrowFlash, setDanceArrowFlash] = useState<"left" | "right" | null>(null)
   const [songPageLaunchMode, setSongPageLaunchMode] = useState<"sing" | "pop" | "fly" | null>(null)
-
-  const handleHubNav = useCallback((btn: PadButton) => {
-    if (currentView === "song") {
-      // Song Page navigation: left/right to pick mode, start to launch, select to go back
-      if (btn === "left") {
-        setSongPageHighlightedMode(prev => Math.max(0, prev - 1) as 0 | 1 | 2)
-      } else if (btn === "right") {
-        setSongPageHighlightedMode(prev => Math.min(2, prev + 1) as 0 | 1 | 2)
-      } else if (btn === "start") {
-        // Defer launch — will be handled in useEffect after handlers are defined
-        const modes = ["sing", "pop", "fly"] as const
-        setSongPageLaunchMode(modes[songPageHighlightedMode])
-      } else if (btn === "select") {
-        setCurrentView(songPageSource)
-      }
-    } else if (currentView === "dance") {
-      // Dance carousel navigation
-      if (btn === "left") {
-        setDanceSelectedIndex(prev => Math.max(0, prev - 1))
-        setDanceArrowFlash("left")
-        setTimeout(() => setDanceArrowFlash(null), 300)
-      } else if (btn === "right") {
-        setDanceSelectedIndex(prev => Math.min(allSongs.length - 1, prev + 1))
-        setDanceArrowFlash("right")
-        setTimeout(() => setDanceArrowFlash(null), 300)
-      } else if (btn === "start") {
-        // Open Song Page for the selected song
-        setDanceLaunchPending(true)
-      } else if (btn === "select") {
-        setCurrentView("songs")
-      }
-    } else {
-      // If world overlay is open, handle carousel + mode navigation
-      if (openSectionId) {
-        let sec: any = null
-        let catId = ""
-        for (const cat of curriculumData) { const s = cat.sections.find(s => s.id === openSectionId); if (s) { sec = s; catId = cat.id; break } }
-        if (!sec) return
-        const songs = sec.songs
-        const songCount = songs.length
-        const sidx = Math.min(worldSongIdx, songCount - 1)
-        const song = songs[sidx]
-        const modes: string[] = []
-        if (songHasKaraoke(song)) modes.push("sing")
-        if (selectedLanguage === "spanish") modes.push("dance")
-        
-        if (worldFocus === "carousel") {
-          if (btn === "left") {
-            if (sidx <= 0) {
-              // Move to previous world
-              const allSecs = curriculumData.flatMap(c => c.sections)
-              const ci = allSecs.findIndex(s => s.id === openSectionId)
-              if (ci > 0) { const prev = allSecs[ci - 1]; setOpenSectionId(prev.id); setWorldSongIdx(prev.songs.length - 1); setWorldFocus("carousel") }
-            } else { setWorldSongIdx(prev => prev - 1) }
-          }
-          else if (btn === "right") {
-            if (sidx >= songCount - 1) {
-              // Move to next world
-              const allSecs = curriculumData.flatMap(c => c.sections)
-              const ci = allSecs.findIndex(s => s.id === openSectionId)
-              if (ci < allSecs.length - 1) { setOpenSectionId(allSecs[ci + 1].id); setWorldSongIdx(0); setWorldFocus("carousel") }
-            } else { setWorldSongIdx(prev => prev + 1) }
-          }
-          else if (btn === "down" || btn === "start" || btn === "select") { setWorldFocus("modes"); setWorldModeIdx(0) }
-          else if (btn === "up") {
-            setWorldClosing(true); setWorldFocus("carousel")
-            setTimeout(() => { setOpenSectionId(""); setWorldClosing(false); setWorldSongIdx(0) }, 450)
-          }
-        } else {
-          if (btn === "left") setWorldModeIdx(prev => Math.max(0, prev - 1))
-          else if (btn === "right") setWorldModeIdx(prev => Math.min(modes.length - 1, prev + 1))
-          else if (btn === "up") setWorldFocus("carousel")
-          else if (btn === "down" || btn === "start" || btn === "select") {
-            const mode = modes[worldModeIdx]
-            if (!song) return
-            if (mode === "sing") handlePlaySong(song.id, catId, openSectionId)
-            else if (mode === "dance") handlePlayDDR(song.id, catId, openSectionId)
-            else if (mode === "fly") setFlySongNumber(song.number)
-          }
-        }
-        return
-      }
-      // On desktop songs view, let the map component handle arrow keys
-      if (currentView === "songs") return
-      // Hub/Bank tab navigation (mobile only or non-songs views)
-      if (btn === "left" || btn === "right") {
-        setCurrentView(prev => {
-          const views = ["songs", "coins", "dance"] as const
-          const idx = views.indexOf(prev as any)
-          if (idx === -1) return prev
-          const next = btn === "right" ? (idx + 1) % views.length : (idx - 1 + views.length) % views.length
-          return views[next]
-        })
-      } else if (btn === "up") {
-        window.scrollBy({ top: -300, behavior: "smooth" })
-      } else if (btn === "down") {
-        window.scrollBy({ top: 300, behavior: "smooth" })
-      }
-    }
-  }, [currentView, allSongs, songPageHighlightedMode, songPageSource, openSectionId, worldFocus, worldSongIdx, worldModeIdx, selectedLanguage])
-
-  useGamepad({
-    enabled: isOnHub,
-    onPress: handleHubNav,
-  })
-
-  // World song view gamepad navigation
-  useGamepad({
-    enabled: !!openSectionId && !worldClosing,
-    onPress: (btn: PadButton) => {
-      let openSection: any = null
-      let catId = ""
-      for (const cat of curriculumData) {
-        const s = cat.sections.find(s => s.id === openSectionId)
-        if (s) { openSection = s; catId = cat.id; break }
-      }
-      if (!openSection) return
-      const songs = openSection.songs
-      const songCount = songs.length
-      // Build available modes for current song
-      const idx = Math.min(worldSongIdx, songCount - 1)
-      const song = songs[idx]
-      const modes: string[] = []
-      if (songHasKaraoke(song)) modes.push("sing")
-      if (selectedLanguage === "spanish") modes.push("dance")
-      
-      if (worldFocus === "carousel") {
-        if (btn === "left") {
-          if (idx <= 0) {
-            const allSecs = curriculumData.flatMap(c => c.sections)
-            const ci = allSecs.findIndex(s => s.id === openSectionId)
-            if (ci > 0) { const prev = allSecs[ci - 1]; setOpenSectionId(prev.id); setWorldSongIdx(prev.songs.length - 1); setWorldFocus("carousel") }
-          } else { setWorldSongIdx(prev => prev - 1) }
-        }
-        else if (btn === "right") {
-          if (idx >= songCount - 1) {
-            const allSecs = curriculumData.flatMap(c => c.sections)
-            const ci = allSecs.findIndex(s => s.id === openSectionId)
-            if (ci < allSecs.length - 1) { setOpenSectionId(allSecs[ci + 1].id); setWorldSongIdx(0); setWorldFocus("carousel") }
-          } else { setWorldSongIdx(prev => prev + 1) }
-        }
-        else if (btn === "down" || btn === "start" || btn === "select") { setWorldFocus("modes"); setWorldModeIdx(0) }
-        else if (btn === "up") {
-          // Close overlay when pressing up from carousel
-          setWorldClosing(true); setWorldFocus("carousel")
-          setTimeout(() => { setOpenSectionId(""); setWorldClosing(false); setWorldSongIdx(0) }, 450)
-        }
-      } else {
-        if (btn === "left") setWorldModeIdx(prev => Math.max(0, prev - 1))
-        else if (btn === "right") setWorldModeIdx(prev => Math.min(modes.length - 1, prev + 1))
-        else if (btn === "up") setWorldFocus("carousel")
-        else if (btn === "start" || btn === "down" || btn === "select") {
-          const mode = modes[worldModeIdx]
-          if (!song) return
-          if (mode === "sing") handlePlaySong(song.id, catId, openSectionId)
-          else if (mode === "dance") handlePlayDDR(song.id, catId, openSectionId)
-          else if (mode === "fly") setFlySongNumber(song.number)
-        }
-      }
-    },
-  })
-
-  useKeyboardNav({
-    enabled: isOnHub,
-    onPress: handleHubNav,
-  })
 
   // Load persisted stats on mount
   useEffect(() => {
@@ -3525,12 +3355,18 @@ export default function HablaBeat() {
     )
   }
 
+  const stats = (
+    <StatsBar streak={dailyStreak} lit={daily.songDone} coins={totalVocabBank} spent={timeSpent(dailyTimeSeconds)}
+      onStreak={() => { setHomeView("passport"); window.scrollTo(0, 0) }}
+      onCoins={() => { setHomeView("closet"); window.scrollTo(0, 0) }} />
+  )
+
   // ── FULLSCREEN TABS — Passport / Favorites and lists ──────────────────────
   if (currentView === "songs" && (homeView === "passport" || homeView === "words" || homeView === "all" || homeView === "cards" || homeView === "pad" || homeView === "closet")) {
     const TabHeader = ({ title, tab }: { title: React.ReactNode; tab?: NavTab }) => (
       <>
       {tab && <BottomNav tab={tab} onChange={setHomeView} />}
-      <div className="flex items-center px-4 pb-3 gap-3 sticky top-0 z-10" style={{ marginTop: "calc(env(safe-area-inset-top) * -1)", paddingTop: "calc(env(safe-area-inset-top) + 1rem)", background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
+      <div className={`flex items-center px-4 gap-3 sticky top-0 z-10 ${tab ? "" : "pb-3"}`} style={{ marginTop: "calc(env(safe-area-inset-top) * -1)", paddingTop: tab ? "env(safe-area-inset-top)" : "calc(env(safe-area-inset-top) + 1rem)", background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
         {!tab && <button
           onClick={() => setHomeView(homeView === "words" ? "cards" : homeView === "all" ? "passport" : "dashboard")}
           aria-label="Back"
@@ -3539,7 +3375,8 @@ export default function HablaBeat() {
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>}
-        <h1 className="font-bold text-base text-gray-900 truncate">{title}</h1>
+        <h1 className={tab ? "sr-only" : "font-bold text-base text-gray-900 truncate"}>{title}</h1>
+        {tab && stats}
       </div>
       </>
     )
@@ -3589,6 +3426,9 @@ export default function HablaBeat() {
                 </div>
               ))}
             </div>
+            <button onClick={() => showGoal(true)} data-testid="goal-row" className="mb-2 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold text-gray-900" style={{ border: "1px solid #dfe7f3" }}>
+              <span aria-hidden>⏱️</span><span className="flex-1">Time goal</span><span className="font-semibold text-gray-700">{timeGoal[timeGoal.per]} min a {timeGoal.per}</span><span aria-hidden className="text-xl font-bold text-gray-700">›</span>
+            </button>
             {canRemind() && (
               <button onClick={() => setReminderOpen(true)} data-testid="reminder-row" className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left font-bold text-gray-900" style={{ border: "1px solid #dfe7f3" }}>
                 <span aria-hidden>⏰</span><span className="flex-1">Daily reminder</span><span className="font-semibold text-gray-700">{getReminder() ? clock(getReminder()!) : "Off"}</span><span aria-hidden className="text-xl font-bold text-gray-700">›</span>
@@ -3958,6 +3798,7 @@ export default function HablaBeat() {
                     <div
                       ref={(el) => { if (el && bunnyAnim === "enter") startZoom() }}
                       onClick={closeWithZoom}
+                      data-pad=""
                       className="fixed inset-0 z-[100] cursor-pointer"
                     >
                       {/* White scrim — just fades, doesn't zoom, so there's no
@@ -4027,23 +3868,22 @@ export default function HablaBeat() {
           onSlideEnd={() => setHeroSwipeDir(null)}
           onStop={(i, slide) => { setHeroSwipeDir(slide); setDashboardSectionOverride(allSecs[i].id); setFocusedSongNumber(null) }}
           onPick={(n) => {
+            // On phones the next country's songs can be on screen too
+            const sec = allSecs.find((x: any) => x.songs.some((y: any) => y.number === n))
+            if (sec && sec.id !== missionSec.id) setDashboardSectionOverride(sec.id)
             setFocusedSongNumber(n)
             // A head start, so the song is often ready by the time they tap ¡Vamos!
             if (isApp() && navigator.onLine) void downloadSong(n)
           }}
           onPlay={(n) => { setFocusedSongNumber(null); handlePlayDDR(songOf(n).id, missionCat.id, missionSec.id) }}
           onSing={(n) => handlePlaySong(songOf(n).id, missionCat.id, missionSec.id)}
-          onExplorer={() => setLunaWorldCountry(missionCountry)}
+          onExplorer={(country) => setLunaWorldCountry(country ?? missionCountry)}
           onFavorite={toggleFavorite}
           onBunny={(at) => { setBunnyOrigin(at); setBunnyAnim("enter"); setVideoFailed(false); setBunnyExpanded(true) }}
           onMap={() => { setHomeView("map"); window.scrollTo(0, 0) }}
           cards={(song) => <SectionCards key={song?.number ?? missionSec.id} small={!!song} group={song ? { title: song.title, flag: "", songs: [song] } : { title: missionSec.title, flag: "", songs: missionSec.songs }} />}
           onPad={() => setHomeView("pad")}
-          streak={dailyStreak}
-          coins={totalVocabBank}
-          onCoins={() => { setHomeView("closet"); window.scrollTo(0, 0) }}
-          onPassport={() => { setHomeView("passport"); window.scrollTo(0, 0) }}
-          songDone={daily.songDone}
+          stats={stats}
           review={todayWords.length > 0 && <ReviewRow count={todayWords.length} onReview={() => setReview(todayWords)} />}
         />
         {review && (
@@ -4288,50 +4128,8 @@ export default function HablaBeat() {
 
           {/* ── HEADER — clean white background (rainbow stripe is splash-only) ── */}
           <div style={{ background: "#ffffff", borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-            {/* Desktop: single compact row with stats */}
-            {isDesktop ? (
-              <div className="flex items-center px-4 py-2 gap-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/me-bunny.svg" alt="" onClick={() => setHomeView("dashboard")} className={`w-[40px] h-[40px] object-contain flex-shrink-0 ${bunnyHopping ? "bunny-hop-out" : ""}`} style={{ cursor: "pointer" }}
-                  onMouseEnter={(e) => { if (!bunnyHopping) { e.currentTarget.classList.remove("bunny-spin"); void e.currentTarget.offsetWidth; e.currentTarget.classList.add("bunny-spin") } }}
-                  onAnimationEnd={(e) => { if (!bunnyHopping) e.currentTarget.classList.remove("bunny-spin") }}
-                />
-                {/* The logo always leads back to the main screen */}
-                <button onClick={() => setHomeView("dashboard")} aria-label="HablaBeat, back to the main screen" className="min-h-[44px] active:scale-95 transition-transform">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/images/hablabeats-logo.png" alt="" className="h-[36px] object-contain" />
-                </button>
-                <div className="flex-1" />
-                <div className="flex items-center gap-6 px-4 py-1 rounded-full" style={{ background: "rgba(255,255,255,0.9)", backdropFilter: "blur(4px)" }}>
-                  <div className="flex items-center gap-1">
-                    <span className="emoji-fire text-sm">🔥</span>
-                    <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: "#1e293b" }}>Streak</span>
-                    <span className="font-black text-xs" style={{ color: "#1e293b" }}>{dailyStreak > 0 ? dailyStreak : "0"}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="emoji-lightning text-sm">⚡</span>
-                    <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: "#1e293b" }}>Flow</span>
-                    <span className="font-black text-xs" style={{ color: "#1e293b" }}>{bestFlow}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm">💰</span>
-                    <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: "#1e293b" }}>Bank</span>
-                    <span className="font-black text-xs" style={{ color: "#1e293b" }}>{totalVocabBank}</span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center px-4 py-2">
-                {/* The logo always leads back to the main screen */}
-                <button onClick={() => setHomeView("dashboard")} aria-label="HablaBeat, back to the main screen" className="min-h-[44px] active:scale-95 transition-transform">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/images/hablabeats-logo.png" alt="" className="h-[30px] object-contain" />
-                </button>
-                <h1 className="sr-only">Explore</h1>
-                <div className="flex-1" />
-                {dailyStreak > 0 && <span className="font-extrabold text-gray-900" aria-label={`${dailyStreak} day streak`}>🔥 {dailyStreak}</span>}
-              </div>
-            )}
+            <h1 className="sr-only">Map</h1>
+            <div className="px-4">{stats}</div>
           </div>
 
 

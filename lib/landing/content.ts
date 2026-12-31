@@ -67,7 +67,7 @@ export const SONGS: { n: number; title: string; genre?: string; level: string; t
   { n: 19, title: "Estoy Feliz", level: "Starter", theme: "Feelings" },
   { n: 21, title: "Las Frutas", level: "Starter", theme: "Fruit" },
   { n: 6, title: "Mi Familia", level: "Starter", theme: "Family" },
-  { n: 18, title: "Colores", level: "Starter", theme: "Colors" },
+  { n: 18, title: "Los Colores", level: "Starter", theme: "Colors" },
   { n: 10, title: "El Hábitat de los Animales", level: "Starter", theme: "Animals" },
   { n: 25, title: "Verbos AR", level: "Intermediate", theme: "Everyday verbs" },
   { n: 49, title: "El Subjuntivo", level: "Advanced", theme: "Wishes and doubts" },

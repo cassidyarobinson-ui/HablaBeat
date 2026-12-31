@@ -27,7 +27,7 @@ export default function PadSetup({ onClose }: { onClose: (mapping: PadMapping | 
   })
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Set up dance pad" data-testid="pad-setup" className="fixed inset-0 z-[1000] safe-screen overflow-y-auto text-white" style={{ background: "rgba(0,0,0,.8)" }}>
+    <div role="dialog" aria-modal="true" aria-label="Set up dance pad" data-testid="pad-setup" data-pad-own="" className="fixed inset-0 z-[1000] safe-screen overflow-y-auto text-white" style={{ background: "rgba(0,0,0,.8)" }}>
       <div className="min-h-full flex items-center justify-center p-4">
         <div className="w-full max-w-sm p-5 rounded-3xl text-center" style={{ background: "#0f172a" }}>
           <h2 className="text-2xl font-black">Set up dance pad</h2>

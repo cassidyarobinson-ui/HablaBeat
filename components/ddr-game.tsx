@@ -15,7 +15,7 @@ import { getPointer, firePointerEffect, POINTER_KEYFRAMES } from "@/lib/pointers
 import { useGamepad, type PadButton, type PadMapping, loadPadMapping } from "@/hooks/use-gamepad"
 import { useKeyboardNav } from "@/hooks/use-keyboard-nav"
 import { getTvView, turnSideways } from "@/lib/tv-view"
-import PadSetup from "./pad-setup"
+import DancePadView from "./dance-pad-view"
 import RecallTest from "./recall-test"
 import SongResults from "./song-results"
 import { SongLoader, useSongAudio } from "./song-loader"
@@ -355,7 +355,8 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   const [padDebug, setPadDebug] = useState("")
   const [padConnected, setPadConnected] = useState(false)
   const [padMapping, setPadMapping] = useState<PadMapping | null>(null)
-  const [calibrating, setCalibrating] = useState(false)
+  const [padPage, setPadPage] = useState(false)
+  const closePadPage = () => { setPadMapping(loadPadMapping()); setPadPage(false) }
 
   // TV view: songs play sideways, and the app turns upright again after.
   useEffect(() => {
@@ -912,7 +913,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       }
 
       const lane = laneMap[e.key]
-      if (lane === undefined) return
+      if (lane === undefined || audioRef.current?.paused) return
       e.preventDefault()
       handleLaneHit(lane)
     }
@@ -936,18 +937,14 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       setPadDebug(`🎮 ${btn.toUpperCase()}`)
       setPadConnected(true)
       setTimeout(() => setPadDebug(""), 800)
-      if (calibrating) return // ignore mapped presses during calibration
       if (gameState === "playing" && tutorialStepRef.current < 5) {
         const lane = padLaneMap[btn]
         if (lane !== undefined) handleTutorialHit(lane)
       } else if (gameState === "playing") {
-        if (btn === "start") { togglePause(); return }
+        if (isPaused) return // the pause menu is steered by PadNav
+        if (btn === "start") { pauseSong(); return }
         const lane = padLaneMap[btn]
         if (lane !== undefined) handleLaneHit(lane)
-      } else if (gameState === "ended" && recall !== "open" && Date.now() - endedAtRef.current > 2500) {
-        // The wait keeps the last steps of the song from picking for you.
-        if (btn === "right" || btn === "start") goOn.run()
-        else if (btn === "left") resetGame()
       }
     },
     onRawPress: (inputs) => {
@@ -1532,34 +1529,37 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
   const gameBg = THEME_BG[activeTheme] ?? THEME_BG["theme-default"]
 
   return (
-    <div className="fixed inset-0 safe-screen text-white" style={{ background: gameBg, backgroundColor: "#1a0a2e" }}>
+    <div data-pad-own={(isPaused && tutorialStep >= 5) || showLoadout ? undefined : ""} className="fixed inset-0 safe-screen text-white" style={{ background: gameBg, backgroundColor: "#1a0a2e" }}>
       {/* Gamepad debug overlay — moved to top bar next to gear button on desktop */}
       {isPaused && !showLoadout && tutorialStep >= 5 && (
-        <div className="absolute inset-0 z-[998] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.65)" }} data-testid="pause-sheet">
+        <div className="absolute inset-0 z-[998] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.65)" }} data-testid="pause-sheet" data-pad-layer="">
           {countdown > 0 ? (
             <p className="text-8xl font-black tabular-nums" aria-live="assertive">{countdown}</p>
           ) : (
             <div role="dialog" aria-modal="true" aria-label="Paused" className="w-full max-w-xs mx-6 rounded-3xl p-5 text-center" style={{ background: "#0f172a" }}>
               <p className="text-2xl font-black mb-4">Paused</p>
-              <button onClick={resumeSong} className="w-full min-h-[52px] rounded-full font-black active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Resume</button>
+              <button data-pad-first data-pad-back onClick={resumeSong} className="w-full min-h-[52px] rounded-full font-black active:scale-95 transition-transform" style={{ background: "#0A75D3" }}>Resume</button>
               <button onClick={resetGame} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Start over</button>
-              <button onClick={() => setShowLoadout(true)} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Speed and arrows</button>
-              {padConnected && (
-                <button onClick={() => { setCalibrating(true) }} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Set up dance pad</button>
-              )}
+              <button onClick={() => setShowLoadout(true)} className="w-full min-h-[48px] mt-2 rounded-full font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.12)" }}>Settings</button>
               <button onClick={onBack} className="w-full min-h-[48px] mt-2 rounded-full font-bold text-white/80">Quit song</button>
             </div>
           )}
         </div>
       )}
 
-      {calibrating && (
-        <PadSetup onClose={(m) => { setPadMapping(m); setCalibrating(false) }} />
+      {padPage && (
+        <div role="dialog" aria-modal="true" aria-label="Set up Pad" data-pad-layer="" className="fixed inset-0 z-[1000] safe-screen overflow-y-auto" style={{ background: "#eef4fd" }}>
+          <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 text-gray-900" style={{ borderBottom: "1px solid #dfe5ee" }}>
+            <button onClick={closePadPage} aria-label="Back to settings" className="grid h-12 w-12 place-items-center text-2xl">←</button>
+            <h1 className="font-bold">Set up Pad</h1>
+          </div>
+          <DancePadView onPickSong={closePadPage} doneLabel="Done" />
+        </div>
       )}
 
       {/* Loadout overlay — shown when gear button tapped */}
       {showLoadout && (
-        <div className="absolute inset-0 z-[999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)" }} onClick={() => { setShowLoadout(false); resumeSong() }}>
+        <div data-pad-layer="" className="absolute inset-0 z-[999] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)" }} onClick={() => { setShowLoadout(false); resumeSong() }}>
           <div
             className="w-full max-w-md flex flex-col rounded-3xl overflow-hidden mx-4"
             style={{
@@ -1574,6 +1574,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
             <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0">
               <p className="text-white text-xl font-black">⚙️ Settings</p>
               <button
+                data-pad-back=""
                 onClick={() => { setShowLoadout(false); resumeSong() }}
                 className="px-4 py-2 rounded-full font-black text-white text-sm active:scale-90 transition-all"
                 style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)", boxShadow: "0 4px 14px rgba(34,197,94,0.4)" }}
@@ -1600,6 +1601,11 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="px-5 pb-3">
+              <p className="text-white/60 font-bold text-xs mb-2 uppercase tracking-wider">Dance pad</p>
+              <button onClick={() => setPadPage(true)} data-pad-first="" className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full font-black active:scale-95 transition-transform" style={{ background: "#0A75D3" }}><span aria-hidden>🕺</span> Set up Pad</button>
             </div>
 
             {/* Arrow / pointer picker */}
@@ -1665,7 +1671,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
       <div className="max-w-lg md:max-w-none mx-auto h-full flex flex-col">
         {/* Top bar: back arrow + country + loadout button */}
         <div className="flex items-center justify-between p-1 px-2 flex-shrink-0">
-          <button onClick={tutorialStep < 5 ? onBack : pauseSong} aria-label={tutorialStep < 5 ? "Back to songs" : "Pause"} className="text-white bg-black/50 rounded-full w-11 h-11 flex items-center justify-center active:scale-90 transition-all">
+          <button onClick={tutorialStep < 5 ? onBack : pauseSong} data-pad-pause="" aria-label={tutorialStep < 5 ? "Back to songs" : "Pause"} className="text-white bg-black/50 rounded-full w-11 h-11 flex items-center justify-center active:scale-90 transition-all">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
@@ -1688,7 +1694,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
             {/* Gear button — tap to open loadout panel */}
             <button
               onClick={() => { setShowLoadout(true); pauseSong() }}
-              aria-label="Speed and arrows"
+              aria-label="Settings"
               className="flex items-center gap-1.5 px-3 min-h-[44px] rounded-full font-black text-white text-sm active:scale-90 transition-all"
               style={{
                 background: "linear-gradient(135deg, rgba(168,85,247,0.85), rgba(99,102,241,0.85))",

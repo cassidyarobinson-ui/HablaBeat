@@ -1,5 +1,6 @@
 "use client"
 
+import { loadPadMapping, useGamepad, type PadButton } from "@/hooks/use-gamepad"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getCountryTheme } from "@/lib/runner-themes"
 
@@ -32,6 +33,9 @@ const COLLIDE_PCT = 9            // horizontal collision tolerance (vw %)
 // can keep tapping mid-air or after starting to fall to gain more height.
 const GRAVITY      = 2000        // px/s²
 const JUMP_IMPULSE = 770         // px/s — initial upward velocity per tap
+const DIVE         = 1300        // px/s — downward speed when diving
+const RUN_VW       = 52          // vw/s — running left and right with the arrows
+const RUN_MIN = 10, RUN_MAX = 86 // vw — how far the bunny can run
 
 const GAME_MS     = 32000
 const ITEM_GAP_MS = 1100
@@ -85,6 +89,12 @@ export default function LunaRunner({
   const bunnyYRef        = useRef(0)
   const bunnyVyRef       = useRef(0)
   const jumpsUsedRef     = useRef(0)
+  const [bunnyX, setBunnyX] = useState(BUNNY_LEFT_VW)   // vw from left
+  const bunnyXRef        = useRef(BUNNY_LEFT_VW)
+  const keysRef          = useRef({ left: false, right: false })
+  const matRef           = useRef({ left: false, right: false })
+  const [facing, setFacing] = useState<1 | -1>(1)
+  const [arrows, setArrows] = useState(false)           // playing with arrows, not taps
   const speedRef         = useRef(ITEM_DRIFT_VW_BASE)
 
   const jump = useCallback(() => {
@@ -94,6 +104,10 @@ export default function LunaRunner({
     const impulse = powerUpRef.current === "wings" ? JUMP_IMPULSE * 1.4 : JUMP_IMPULSE
     bunnyVyRef.current = impulse
     jumpsUsedRef.current += 1
+  }, [phase])
+
+  const dive = useCallback(() => {
+    if (phase === "play" && bunnyYRef.current > 0) bunnyVyRef.current = -DIVE
   }, [phase])
 
   // Game loop
@@ -112,6 +126,14 @@ export default function LunaRunner({
       if (powerUpUntilRef.current && now > powerUpUntilRef.current) {
         powerUpUntilRef.current = 0
         setPowerUp(null)
+      }
+
+      // Running: only while an arrow is held
+      const run = Number(keysRef.current.right || matRef.current.right) - Number(keysRef.current.left || matRef.current.left)
+      if (run) {
+        bunnyXRef.current = Math.max(RUN_MIN, Math.min(RUN_MAX, bunnyXRef.current + run * RUN_VW * dt))
+        setBunnyX(bunnyXRef.current)
+        setFacing(run > 0 ? 1 : -1)
       }
 
       // Bunny physics — semi-implicit Euler
@@ -189,7 +211,7 @@ export default function LunaRunner({
           if (!it.alive) continue
           const x = it.x - dxVw
           if (x < -25) continue
-          const dxOK = Math.abs(x - BUNNY_LEFT_VW) < COLLIDE_PCT
+          const dxOK = Math.abs(x - bunnyXRef.current) < COLLIDE_PCT
           const itemY = it.lane === "low" ? LOW_LANE_Y : HIGH_LANE_Y
           const bunnyCenterY = bunnyYRef.current + BUNNY_H / 2
           const dyOK = Math.abs(bunnyCenterY - itemY) < LANE_HIT_R
@@ -274,16 +296,49 @@ export default function LunaRunner({
     }
   }, [phase, score, mistakes, onComplete])
 
-  // Spacebar / arrow up to jump, Esc to quit
+  const [padMapping] = useState(loadPadMapping)
+  // Computers and plugged-in pads get the arrow instructions; phones get the tap one
+  const [hasKeys] = useState(() => window.matchMedia("(hover: hover) and (pointer: fine)").matches || [...(navigator.getGamepads?.() ?? [])].some(Boolean))
+
+  // Arrow keys: ↑ hop, ↓ dive, ← → run. Space hops too, Esc quits.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space" || e.key === " " || e.code === "ArrowUp") {
-        e.preventDefault(); jump()
-      } else if (e.key === "Escape") onClose()
+      if (e.key === "Escape") return onClose()
+      const up = e.key === "ArrowUp" || e.key === " ", down = e.key === "ArrowDown"
+      const side = e.key === "ArrowLeft" ? "left" : e.key === "ArrowRight" ? "right" : null
+      if (!up && !down && !side) return
+      e.preventDefault()
+      setArrows(true)
+      if (side) keysRef.current[side] = true
+      else if (!e.repeat) (up ? jump : dive)()
     }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") keysRef.current.left = false
+      if (e.key === "ArrowRight") keysRef.current.right = false
+    }
+    const stop = () => { keysRef.current = { left: false, right: false } }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [jump, onClose])
+    window.addEventListener("keyup", onKeyUp)
+    window.addEventListener("blur", stop)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("keyup", onKeyUp)
+      window.removeEventListener("blur", stop)
+    }
+  }, [jump, dive, onClose])
+
+  // A dance pad plays the same way. The step that opened the game doesn't count until the foot comes up.
+  const freshRef = useRef<Set<PadButton>>(new Set())
+  useGamepad({
+    padMapping,
+    onPress: (b) => {
+      freshRef.current.add(b)
+      setArrows(true)
+      if (b === "up" || b === "start") jump()
+      else if (b === "down") dive()
+    },
+    onHeld: (held) => { matRef.current = { left: held.left && freshRef.current.has("left"), right: held.right && freshRef.current.has("right") } },
+  })
 
   // Bunny tilt during physics: leans forward going up, back when falling
   const bunnyTilt = Math.max(-22, Math.min(22, -bunnyVyRef.current * 0.04))
@@ -292,6 +347,7 @@ export default function LunaRunner({
     <div
       ref={containerRef}
       onClick={jump}
+      data-pad-own="run"
       className="fixed inset-0 z-[200] overflow-hidden select-none cursor-pointer"
       style={{
         background: `linear-gradient(180deg,${theme.sky[0]} 0%,${theme.sky[1]} 45%,${theme.sky[2]} 70%,${theme.sky[3]} 100%)`,
@@ -403,6 +459,7 @@ export default function LunaRunner({
       {/* Back — top left, below the new HUD rows */}
       <button
         onClick={(e) => { e.stopPropagation(); onClose() }}
+        data-pad-pause=""
         className="absolute left-3 w-11 h-11 rounded-full flex items-center justify-center text-white"
         style={{ background: "rgba(15,23,42,0.6)", top: "calc(env(safe-area-inset-top) + 48px)" }}
         aria-label="Back"
@@ -443,7 +500,7 @@ export default function LunaRunner({
       <div
         className="absolute"
         style={{
-          left: `${BUNNY_LEFT_VW}vw`,
+          left: `${bunnyX}vw`,
           top: `calc(85% - ${bunnyY}px)`,
           transform: `translate(-50%, -100%) rotate(${bunnyTilt}deg)`,
           width: BUNNY_W, height: BUNNY_H,
@@ -508,6 +565,7 @@ export default function LunaRunner({
                 ? "drop-shadow(0 4px 8px rgba(0,0,0,0.35)) drop-shadow(0 0 12px rgba(251,146,60,0.9))"
                 : "drop-shadow(0 4px 8px rgba(0,0,0,0.35))",
               position: "relative",
+              transform: facing < 0 ? "scaleX(-1)" : undefined,
             }}
           />
         </div>
@@ -679,12 +737,13 @@ export default function LunaRunner({
           bottom: "8%",
           background: "rgba(15,23,42,0.55)",
           fontSize: 12, letterSpacing: 0.5,
-          opacity: items.length > 2 ? 0 : 1,
+          whiteSpace: "nowrap",
+          opacity: items.length > (arrows ? 5 : 2) ? 0 : 1,
           transition: "opacity 300ms ease",
           pointerEvents: "none",
         }}
       >
-        TAP TO HOP AND COLLECT VOCAB
+        {arrows || hasKeys ? "↑ HOP   ↓ DIVE   ← → RUN" : "TAP TO HOP AND COLLECT VOCAB"}
       </div>
     </div>
   )

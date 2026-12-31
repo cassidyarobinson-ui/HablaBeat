@@ -458,6 +458,7 @@ export default function SingModeView({
           {/* Play / Pause button */}
           <button
             onClick={togglePause}
+            data-pad-first=""
             aria-label={isPlaying ? "Pause" : "Play"}
             className="flex items-center justify-center w-14 h-14 rounded-full bg-white/20 text-white"
           >

@@ -17,6 +17,8 @@ export interface PadMapping {
 }
 
 const PAD_MAPPING_KEY = "hablabeat-pad-mapping"
+/** Sent when the pad is set up again. */
+export const PAD_CHANGED = "hablabeat-pad-changed"
 
 export function loadPadMapping(): PadMapping | null {
   try {
@@ -30,10 +32,12 @@ export function loadPadMapping(): PadMapping | null {
 
 export function savePadMapping(mapping: PadMapping) {
   localStorage.setItem(PAD_MAPPING_KEY, JSON.stringify(mapping))
+  window.dispatchEvent(new Event(PAD_CHANGED))
 }
 
 export function clearPadMapping() {
   localStorage.removeItem(PAD_MAPPING_KEY)
+  window.dispatchEvent(new Event(PAD_CHANGED))
 }
 
 let debugLogTimer = 0

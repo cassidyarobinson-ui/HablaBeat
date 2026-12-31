@@ -92,7 +92,7 @@ export function SongLoader({ song, title, error, onRetry, onBack }: { song: numb
             )}
           </>
         )}
-        <button onClick={() => { cancelDownload(song); onBack() }} className="min-h-[48px] px-6 mt-3 rounded-full font-bold text-gray-700">Back to songs</button>
+        <button data-pad-back="" onClick={() => { cancelDownload(song); onBack() }} className="min-h-[48px] px-6 mt-3 rounded-full font-bold text-gray-700">Back to songs</button>
       </div>
     </div>
   )
