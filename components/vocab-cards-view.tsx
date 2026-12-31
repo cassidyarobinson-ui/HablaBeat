@@ -86,6 +86,11 @@ export default function VocabCardsView({ groups, onMyWords }: { groups: Group[];
 
   return (
     <div className="px-4 pt-4 pb-28 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
+      <button data-testid="dj-row" className={`${row} text-white`} style={{ background: "linear-gradient(100deg,#6D28D9,#DB2777)" }} onClick={() => setDj(true)}>
+        <span aria-hidden className="text-3xl leading-none">🎧</span>
+        <span className="flex-1"><span className="block font-bold">DJ mode</span><span className="block text-sm">Mix Spanish words over a beat</span></span>
+        <span aria-hidden className="text-xl font-bold">›</span>
+      </button>
       <div className="rounded-2xl bg-white px-4 py-3.5 mb-3" style={{ border: "1px solid #dfe7f3" }} data-testid="cards-total">
         <p className="mb-2"><span className="text-2xl font-bold">{totalKnown}</span> <span className="font-medium text-gray-700">of {total} cards you know</span></p>
         <Bar value={totalKnown} of={total} />
@@ -104,12 +109,6 @@ export default function VocabCardsView({ groups, onMyWords }: { groups: Group[];
         onClick={() => setDeck({ title: "Surprise mix", cards: shuffle(groups.flatMap(groupDeck)).slice(0, MIX_SIZE) })}>
         <span className="flex-1"><span className="block font-bold">Surprise mix</span><span className="block text-sm">Words from any song</span></span>
         <span className="text-sm font-bold">{MIX_SIZE} cards</span>
-      </button>
-
-      <button data-testid="dj-row" className={`${row} text-white`} style={{ background: "linear-gradient(100deg,#6D28D9,#DB2777)" }} onClick={() => setDj(true)}>
-        <span aria-hidden className="text-3xl leading-none">🎧</span>
-        <span className="flex-1"><span className="block font-bold">DJ mode</span><span className="block text-sm">Mix Spanish words over a beat</span></span>
-        <span aria-hidden className="text-xl font-bold">›</span>
       </button>
 
       {groups.map((g) => {

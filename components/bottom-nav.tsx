@@ -11,7 +11,7 @@ const TABS: { id: NavTab; label: string; shape: React.ReactNode; cut?: React.Rea
   { id: "dashboard", label: "Home", shape: <path d="M9.4 20.8v-5.2a2.6 2.6 0 0 1 5.2 0v5.2h4.2a1.9 1.9 0 0 0 1.9-1.9v-8.1a3 3 0 0 0-1.1-2.3l-5.7-4.7a3 3 0 0 0-3.8 0L4.4 8.5a3 3 0 0 0-1.1 2.3v8.1a1.9 1.9 0 0 0 1.9 1.9Z" /> },
   { id: "map", label: "Map", shape: <path d="M3.5 6.6 9 4l6 2.6L20.5 4v13.4L15 20l-6-2.6L3.5 20z" />, cut: <path d="M9 4v13.4M15 6.6V20" /> },
   { id: "passport", label: "Progress", shape: <><rect x="3.2" y="13" width="2.8" height="7.5" rx=".9" /><rect x="10.6" y="8.2" width="2.8" height="12.3" rx=".9" /><rect x="18" y="3.5" width="2.8" height="17" rx=".9" /></> },
-  { id: "cards", label: "Flashcards", shape: <><path d="M7.5 6.5v-2a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2" fill="none" /><rect x="3.5" y="6.5" width="14" height="14" rx="1.6" /></>, cut: <path d="M7.5 11.5h6M7.5 15.5h3.5" /> },
+  { id: "cards", label: "Flashcards and DJ mode", shape: <><path d="M4.2 14.5v-2.3a7.8 7.8 0 0 1 15.6 0v2.3" fill="none" /><rect x="3" y="13.4" width="4.6" height="7.2" rx="1.9" /><rect x="16.4" y="13.4" width="4.6" height="7.2" rx="1.9" /></> },
   { id: "closet", label: "Bunny's closet", shape: <path d="M8.6 3.6 3.2 6.5a.9.9 0 0 0-.4 1.2l1.6 3.1a.9.9 0 0 0 1.2.4l1.6-.8v8.9a1.2 1.2 0 0 0 1.2 1.2h7.2a1.2 1.2 0 0 0 1.2-1.2v-8.9l1.6.8a.9.9 0 0 0 1.2-.4l1.6-3.1a.9.9 0 0 0-.4-1.2l-5.4-2.9a3.4 3.4 0 0 1-6.8 0Z" /> },
 ]
 
@@ -30,7 +30,7 @@ export const ProgressTitle = () => <>{useWide() ? "Passport" : "Progress"}</>
 const WIDE_TABS: { id: NavTab; icon: string; label: string }[] = [
   { id: "map", icon: "🗺️", label: "Explore" },
   { id: "passport", icon: "📘", label: "Passport" },
-  { id: "cards", icon: "🃏", label: "Flashcards" },
+  { id: "cards", icon: "🎧", label: "Cards & DJ" },
   { id: "closet", icon: "👕", label: "Closet" },
 ]
 
