@@ -1,0 +1,35 @@
+name: Check sound in a simulated iPhone
+on:
+  push:
+    branches: [check-sound]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          npm install -g pnpm@10.28.0
+          pnpm install --frozen-lockfile
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          npm run build:ios
+          grep -c check.js ios/App/App/public/index.html
+      - run: |
+          ID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0)).devices
+            console.log(Object.keys(d).filter(k => k.includes("iOS")).flatMap(k => d[k]).filter(x => x.name.startsWith("iPhone")).at(-1).udid)')
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Release-iphonesimulator/App.app"
+          mkdir -p "$RUNNER_TEMP/shots"
+          xcrun simctl launch "$ID" com.hablabeat.app
+          for i in $(seq -w 1 14); do sleep 12; xcrun simctl io "$ID" screenshot --type=jpeg "$RUNNER_TEMP/shots/$i.jpg"; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: shots, path: "${{ runner.temp }}/shots" }

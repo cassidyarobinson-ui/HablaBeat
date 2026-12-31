@@ -76,6 +76,7 @@ if [ "$SIZE_MB" -gt "${MAX_APP_MB:-30}" ]; then
   exit 1
 fi
 
+perl -pi -e 's#<head>#<head><script src="/check.js"></script>#' out/index.html
 echo "[build-ios] Syncing to iOS project…"
 npx cap sync ios
 
