@@ -28,4 +28,4 @@ jobs:
           KEY="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$KEY"' EXIT
           node scripts/apple-key.mjs write "$KEY"
-          node scripts/app-store-page.mjs "$KEY" 1.1
+          node scripts/app-store-page.mjs "$KEY" 1.2
