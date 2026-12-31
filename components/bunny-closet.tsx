@@ -15,7 +15,6 @@ export default function BunnyCloset({ coins, owned, onBuy }: { coins: number; ow
   return (
     <div className="mx-auto max-w-md px-4 pb-28 pt-4 text-slate-900" data-testid="closet">
       <div className="rounded-3xl bg-white p-5 text-center" style={{ boxShadow: "0 4px 14px rgba(15,23,42,.1)" }}>
-        <p className="text-right text-lg font-black" aria-label={`${coins} coins`}>💰 {coins.toLocaleString()}</p>
         <Bunny className="mx-auto h-48 w-48" trying={picked} />
         <p className="mt-1 font-bold" aria-live="polite">{item ? item.name : "Tap an outfit to try it on"}</p>
         {item && (has

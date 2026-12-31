@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useWide } from "@/lib/use-wide"
 
-export type NavTab = "dashboard" | "map" | "passport" | "cards"
+export type NavTab = "dashboard" | "map" | "passport" | "cards" | "closet"
 
 // Outline when idle, filled in when selected. `cut` lines are drawn in white over the filled shape.
 const TABS: { id: NavTab; label: string; shape: React.ReactNode; cut?: React.ReactNode }[] = [
@@ -11,6 +11,7 @@ const TABS: { id: NavTab; label: string; shape: React.ReactNode; cut?: React.Rea
   { id: "map", label: "Map", shape: <path d="M3.5 6.6 9 4l6 2.6L20.5 4v13.4L15 20l-6-2.6L3.5 20z" />, cut: <path d="M9 4v13.4M15 6.6V20" /> },
   { id: "passport", label: "Progress", shape: <><rect x="3.2" y="13" width="2.8" height="7.5" rx=".9" /><rect x="10.6" y="8.2" width="2.8" height="12.3" rx=".9" /><rect x="18" y="3.5" width="2.8" height="17" rx=".9" /></> },
   { id: "cards", label: "Flashcards", shape: <><path d="M7.5 6.5v-2a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2" fill="none" /><rect x="3.5" y="6.5" width="14" height="14" rx="1.6" /></>, cut: <path d="M7.5 11.5h6M7.5 15.5h3.5" /> },
+  { id: "closet", label: "Bunny's closet", shape: <path d="M8.6 3.6 3.2 6.5a.9.9 0 0 0-.4 1.2l1.6 3.1a.9.9 0 0 0 1.2.4l1.6-.8v8.9a1.2 1.2 0 0 0 1.2 1.2h7.2a1.2 1.2 0 0 0 1.2-1.2v-8.9l1.6.8a.9.9 0 0 0 1.2-.4l1.6-3.1a.9.9 0 0 0-.4-1.2l-5.4-2.9a3.4 3.4 0 0 1-6.8 0Z" /> },
 ]
 
 type Props = { tab: NavTab; onChange: (tab: NavTab) => void }
@@ -26,14 +27,15 @@ const WIDE_TABS: { id: NavTab; icon: string; label: string }[] = [
   { id: "map", icon: "🗺️", label: "Explore" },
   { id: "passport", icon: "📘", label: "Passport" },
   { id: "cards", icon: "🃏", label: "Flashcards" },
+  { id: "closet", icon: "👕", label: "Closet" },
 ]
 
-/** Computers: three tabs. Explore is the map; a country's page sits inside it. */
+/** Computers: four tabs. Explore is the map; a country's page sits inside it. */
 function WideNav({ tab, onChange }: Props) {
   const current = tab === "dashboard" ? "map" : tab
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 bg-white pb-safe-bottom" style={{ borderTop: "1px solid #dfe5ee" }}>
-      <div className="mx-auto grid max-w-md grid-cols-3">
+      <div className="mx-auto grid max-w-lg grid-cols-4">
         {WIDE_TABS.map((t) => (
           <button key={t.id} aria-current={t.id === current ? "page" : undefined}
             onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}
@@ -53,7 +55,7 @@ export const BAR_ROOM = "calc(82px - min(24px, env(safe-area-inset-bottom)))"
 // Where the highlight was last, so it can glide to the next tab
 let lastTab = -1
 
-/** Phones: a floating glass bar with the four main places in the app. */
+/** Phones: a floating glass bar with the five main places in the app. */
 function PhoneNav({ tab, onChange }: Props) {
   const at = TABS.findIndex((t) => t.id === tab)
   const [spot, setSpot] = useState(lastTab < 0 ? at : lastTab)
@@ -64,8 +66,8 @@ function PhoneNav({ tab, onChange }: Props) {
   }, [at])
   return (
     <nav aria-label="Main" data-pad-up='nav[aria-label="Your route"] [aria-current]' className="glass-bar fixed inset-x-4 z-40 mx-auto max-w-[420px] rounded-full p-1" style={{ bottom: "max(12px, calc(env(safe-area-inset-bottom) - 12px))" }}>
-      <div className="relative grid grid-cols-4">
-        <span aria-hidden className="glass-spot absolute inset-y-0 left-0 w-1/4 rounded-full" style={{ transform: `translateX(${spot * 100}%)` }} />
+      <div className="relative grid grid-cols-5">
+        <span aria-hidden className="glass-spot absolute inset-y-0 left-0 w-1/5 rounded-full" style={{ transform: `translateX(${spot * 100}%)` }} />
         {TABS.map((t) => {
           const on = t.id === tab
           return (

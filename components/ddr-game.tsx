@@ -19,6 +19,7 @@ import DancePadView from "./dance-pad-view"
 import RecallTest from "./recall-test"
 import SongResults from "./song-results"
 import { SongLoader, useSongAudio } from "./song-loader"
+import { SaveProgressCard } from "./account"
 import { hasRecall } from "@/lib/songs/quiz"
 import { saveForLater } from "@/lib/songs/comprehension"
 import { isApp, setSongPlaying, SITE } from "@/lib/songs/downloads"
@@ -1498,6 +1499,7 @@ export default function DDRGame({ songNumber, songTitle, userName = "", userPhot
               )}
             </div>
           )}
+          <SaveProgressCard />
         </SongResults>
 
         {recall === "open" && (

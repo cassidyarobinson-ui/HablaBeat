@@ -1,6 +1,7 @@
 "use client"
 
 import { downloadSong, isApp, SITE } from "@/lib/songs/downloads"
+import { AccountRow } from "@/components/account"
 import BottomNav, { ProgressTitle, type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
 import React, { useState, useRef, useEffect, useCallback } from "react"
@@ -3524,6 +3525,7 @@ export default function HablaBeat() {
                 </div>
               )
             })()}
+            <AccountRow />
             </section>
             </div>
           </div>
@@ -3545,7 +3547,7 @@ export default function HablaBeat() {
     if (homeView === "closet") {
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(#ffffff,#e3effb)" }}>
-          <TabHeader title="Bunny's closet" />
+          <TabHeader title="Bunny's closet" tab="closet" />
           <BunnyCloset coins={totalVocabBank} owned={storeOwned} onBuy={(key, cost) => {
             if (totalVocabBank < cost || storeOwned.includes(key)) return
             setStoreOwned((prev) => [...prev, key])
@@ -4379,6 +4381,7 @@ export default function HablaBeat() {
                 <BottomNav tab="map" onChange={setHomeView} />
                 <MapboxMap
                   currentId={getRoute().missionSec.id}
+                  songOf={(id) => { const stop = getRoute().stops.find((x) => x.id === id); return (stop?.songs.find((x: { number: number }) => !(popHighScores[x.number] > 0)) ?? stop?.songs[0])?.number ?? 1 }}
                   stops={(() => {
                     const { stops } = getRoute()
                     return Object.fromEntries(stops.map((x) => [x.id, {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { InfoPage, Topic } from "@/components/landing/info-page"
+import { accountsOn } from "@/lib/account/config"
 
 export const metadata: Metadata = {
   title: "HablaBeat Privacy Policy",
@@ -22,8 +23,20 @@ export default function PrivacyPage() {
     >
       <Topic title="What HablaBeat collects">
         <p>
-          <strong>Nothing personally identifying.</strong> HablaBeat does not require an account,
-          login, email, or phone number. There is no tracking pixel, no advertising network, and no
+          {accountsOn ? (
+            <>
+              <strong>Nothing, unless you create an account.</strong> You can play every song without one. If you
+              create an account to save your progress, HablaBeat stores your email address and your game progress
+              (songs played, scores, coins, streaks, favorites, words you know, and time in the app).
+              Your email is only used to sign you in.
+            </>
+          ) : (
+            <>
+              <strong>Nothing personally identifying.</strong> HablaBeat does not require an account,
+              login, email, or phone number.
+            </>
+          )}{" "}
+          There is no tracking pixel, no advertising network, and no
           third-party analytics built in.
         </p>
       </Topic>
@@ -32,7 +45,11 @@ export default function PrivacyPage() {
           <li>Game progress (which songs you&apos;ve played, scores, coins collected)</li>
           <li>Volume and game mode preferences (Slower / Normal / Key Words)</li>
         </ul>
-        <p>This data lives only on your device. If you uninstall the app, it&apos;s gone.</p>
+        <p>
+          {accountsOn
+            ? "Without an account, this data lives only on your device, and it's gone if you uninstall the app. With an account, a copy is saved online. You can delete your account and everything in it at any time from the Progress page."
+            : "This data lives only on your device. If you uninstall the app, it's gone."}
+        </p>
       </Topic>
       <Topic title="Audio and content">
         <p>
@@ -49,8 +66,10 @@ export default function PrivacyPage() {
       </Topic>
       <Topic title="Children’s privacy">
         <p>
-          HablaBeat is family-friendly and rated 4+. The app does not knowingly collect information
-          from anyone, including children under 13. There are no chat features, no user-generated
+          HablaBeat is family-friendly and rated 4+. {accountsOn
+            ? "Children under 13 can play every song without an account. Accounts are for people 13 and older, or for a parent or guardian to create with their own email. If a child under 13 made an account without a grown-up, email us and we will delete it."
+            : "The app does not knowingly collect information from anyone, including children under 13."}{" "}
+          There are no chat features, no user-generated
           content, and no way for users to communicate with each other.
         </p>
       </Topic>
@@ -58,6 +77,7 @@ export default function PrivacyPage() {
         <p>
           HablaBeat uses Vercel for web hosting and Capacitor as the iOS wrapper framework. Neither
           receives any personal data about you from this app.
+          {accountsOn && " Accounts and saved progress are stored with Supabase, which only handles them for HablaBeat."}
         </p>
       </Topic>
       <Topic title="Changes to this policy">

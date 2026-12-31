@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import maplibregl from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
+import Bunny from "./bunny"
+import { hopHome } from "@/lib/map-hop"
 
 // ── World nodes with real geographic coordinates ──
 const MAP_NODES: {
@@ -86,6 +88,8 @@ interface MapboxMapProps {
   stops: Record<string, MapStop>
   /** The country to start on. */
   currentId: string
+  /** The song a country's page opens on. */
+  songOf: (sectionId: string) => number
   onSelectSection: (sectionId: string, originX: string, originY: string) => void
   openSectionId?: string
   onHoverSound?: () => void
@@ -118,8 +122,9 @@ const REGIONS = {
   verbs: { label: "🌍 Verbs", where: "South America", color: "#7020a0" },
 } as const
 
-export default function MapboxMap({ stops, currentId, onSelectSection, openSectionId, onHoverSound, flyToSectionId }: MapboxMapProps) {
+export default function MapboxMap({ stops, currentId, songOf, onSelectSection, openSectionId, onHoverSound, flyToSectionId }: MapboxMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const bunnyRef = useRef<HTMLSpanElement>(null)
   const switchRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<{ marker: maplibregl.Marker; category: "nouns" | "verbs"; sectionId: string }[]>([])
@@ -148,25 +153,16 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
     })
   }, [])
 
-  // Zoom into country, then open the overlay
-  const zoomAndOpen = useCallback((node: typeof MAP_NODES[number]) => {
-    const map = mapRef.current
-    if (!map) {
-      onSelectSectionRef.current(node.sectionId, "50%", "50%")
-      return
-    }
-    map.flyTo({ center: [node.lng, node.lat], zoom: 6, duration: 800, essential: true })
-    setTimeout(() => {
-      const point = map.project([node.lng, node.lat])
-      const rect = containerRef.current?.getBoundingClientRect()
-      if (point && rect) {
-        const pctX = ((point.x / rect.width) * 100).toFixed(1) + "%"
-        const pctY = ((point.y / rect.height) * 100).toFixed(1) + "%"
-        onSelectSectionRef.current(node.sectionId, pctX, pctY)
-      } else {
-        onSelectSectionRef.current(node.sectionId, "50%", "50%")
-      }
-    }, 850)
+  const songOfRef = useRef(songOf)
+  songOfRef.current = songOf
+  /** The bunny hops onto the country, then the country's page opens around it. */
+  const openCountry = useCallback((node: typeof MAP_NODES[number], el: HTMLElement) => {
+    const open = () => onSelectSectionRef.current(node.sectionId, "50%", "50%")
+    const bunny = bunnyRef.current?.firstElementChild as HTMLElement | null
+    const pin = el.querySelector<HTMLElement>(".hb-dot"), map = containerRef.current
+    if (!bunny || !pin || !map) return open()
+    const now = map.querySelector<HTMLElement>(".hb-bunny")
+    void hopHome({ bunny, pin, map, song: songOfRef.current(node.sectionId), open, from: now && now.getBoundingClientRect().width > 0 ? now : null })
   }, [])
 
   // Keep refs in sync
@@ -298,12 +294,13 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
         el.setAttribute("aria-label", `${node.label}, ${node.country}, ${stop.status}`)
         const icon = node.verbLetter ? `<span class="hb-letter" style="color:${node.verbStyle?.color}">${node.verbLetter}</span>` : node.icon
         el.innerHTML = `<span class="hb-in">
-          ${here ? '<img class="hb-bunny" src="/images/me-bunny.svg" alt="">' : ""}
+          ${here ? '<span class="hb-bunny"></span>' : ""}
           <span class="hb-dot"${node.verbLetter ? ` style="background:${node.verbStyle?.bg}"` : ""}>${icon}${stop.done ? '<span class="hb-badge">✓</span>' : ""}</span>
           <span class="hb-name">${node.label}<span class="hb-country">${node.country === "Dominican Republic" && phone ? "Dominican Rep." : node.country}</span></span>
         </span>`
+        if (here && bunnyRef.current?.firstElementChild) el.querySelector(".hb-bunny")!.append(bunnyRef.current.firstElementChild.cloneNode(true))
         el.addEventListener("mouseenter", () => onHoverSoundRef.current?.())
-        el.addEventListener("click", () => zoomAndOpen(node))
+        el.addEventListener("click", () => openCountry(node, el))
 
         const marker = new maplibregl.Marker({ element: el, anchor: "bottom", offset: (phone ? PHONE_NUDGE : WIDE_NUDGE)[node.sectionId] ?? [0, 0] })
           .setLngLat([node.lng, node.lat])
@@ -324,8 +321,9 @@ export default function MapboxMap({ stops, currentId, onSelectSection, openSecti
   }, [])
 
   return (
-    <div className="relative w-full h-full" style={{ minHeight: 400 }}>
+    <div className="relative w-full h-full overflow-hidden" style={{ minHeight: 400 }}>
       <style>{PIN_CSS}</style>
+      <span ref={bunnyRef} hidden><Bunny className="h-full w-full" /></span>
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Which half of the Americas */}

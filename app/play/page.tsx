@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import HablaBeatGame from "@/components/hablabeat-game"
 import PadNav from "@/components/pad-nav"
+import { AccountKeeper } from "@/components/account"
 
 export const metadata: Metadata = {
   title: "Play HablaBeat",
@@ -21,6 +22,7 @@ export default function PlayPage() {
     <>
       <HablaBeatGame />
       <PadNav />
+      <AccountKeeper />
     </>
   )
 }
