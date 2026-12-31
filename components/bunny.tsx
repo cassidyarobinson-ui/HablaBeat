@@ -59,8 +59,20 @@ const NO_FEET = `polygon(${[[0, 0], [824, 0], [824, 824], [700, 824], [585, 690]
 
 const pct = (n: number) => `${(n / 824) * 100}%`
 
+/** A scarf in a flag's three colors, for countries whose clothes aren't ready yet. */
+const Scarf = ({ colors: [a, b, c] }: { colors: readonly [string, string, string] }) => (
+  <svg viewBox="0 0 824 824" className="absolute inset-0 h-full w-full" strokeLinejoin="round">
+    <g stroke="rgba(15,23,42,.28)" strokeWidth="5">
+      <path d="M470 548l84-6 20 146-74 10Z" fill={b} /><path d="M480 598l79-8 7 48-79 9Z" fill={c} stroke="none" /><path d="M487 647l79-9 8 50-74 10Z" fill={a} stroke="none" />
+      <path d="M214 508c118 52 262 58 384 12 10 18 10 40 2 58-128 46-276 40-390-10-6-20-4-42 4-60Z" fill={a} />
+    </g>
+    <path d="M211 530c120 52 268 58 392 12 1 6 1 12 0 18-126 46-276 40-393-12 0-6 0-12 1-18Z" fill={b} />
+    <path d="M210 548c117 52 267 58 393 12-1 6-1 12-3 18-128 46-276 40-390-10-1-7-1-13 0-20Z" fill={c} />
+  </svg>
+)
+
 /** The bunny, in whatever the player dressed it in. `trying` shows clothes before buying. */
-export default function Bunny({ className = "", trying, style }: { className?: string; trying?: Worn; style?: React.CSSProperties }) {
+export default function Bunny({ className = "", trying, scarf, style }: { className?: string; trying?: Worn; scarf?: readonly [string, string, string]; style?: React.CSSProperties }) {
   const worn = useOutfit()
   const outfit = trying ?? worn
   const on = SLOTS.flatMap((s) => (outfit[s] && ITEMS[outfit[s]!] ? [ITEMS[outfit[s]!]] : []))
@@ -76,6 +88,7 @@ export default function Bunny({ className = "", trying, style }: { className?: s
       <img src="/images/me-bunny.svg" alt="" draggable={false} className="absolute inset-0 h-full w-full" style={outfit.feet ? { clipPath: NO_FEET } : undefined} />
       {on.filter((i) => i.slot === "feet" || BEHIND_ARM.includes(i.slot)).map(draw)}
       {main?.arm ? picture(main.id.replace("-body", "-arm"), main.arm) : BEHIND_ARM.some((s) => outfit[s as Slot]) && picture("arm", BARE_ARM)}
+      {scarf && <Scarf colors={scarf} />}
       {on.filter((i) => i.slot !== "feet" && !BEHIND_ARM.includes(i.slot)).map(draw)}
     </span>
   )

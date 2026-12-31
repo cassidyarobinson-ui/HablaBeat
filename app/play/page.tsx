@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import HablaBeatGame from "@/components/hablabeat-game"
+import SharedBeatOpener from "@/components/shared-beat"
 import PadNav from "@/components/pad-nav"
 import { AccountKeeper } from "@/components/account"
 
@@ -23,6 +24,7 @@ export default function PlayPage() {
       <HablaBeatGame />
       <PadNav />
       <AccountKeeper />
+      <SharedBeatOpener />
     </>
   )
 }
