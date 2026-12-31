@@ -77,6 +77,14 @@ function build() {
   return c
 }
 
+/** A sound file's contents. Inside the iPhone app, sound files arrive with the status 0 instead of 200. */
+async function bytes(r: Response) {
+  if (!r.ok && r.status !== 0) throw new Error(String(r.status))
+  const data = await r.arrayBuffer()
+  if (!data.byteLength) throw new Error("Empty sound file")
+  return data
+}
+
 /* ── Instruments ───────────────────────────────────────────── */
 function ring(node: AudioScheduledSourceNode, at: number, length: number) {
   node.start(at); node.stop(at + length); live.add(node); node.onended = () => live.delete(node)
@@ -108,7 +116,7 @@ type Loaded = { buffer: AudioBuffer; starts: number[] }
 const files = new Map<string, Promise<void>>()
 const loaded = new Map<string, Loaded>()
 function loadFile(file: string, slot: number, count: number) {
-  if (!files.has(file)) files.set(file, fetch(`/audio/band/${file}.mp3`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then((d) => ctx!.decodeAudioData(d)).then((buffer) => {
+  if (!files.has(file)) files.set(file, fetch(`/audio/band/${file}.mp3`).then(bytes).then((d) => ctx!.decodeAudioData(d)).then((buffer) => {
     // Find where each note really begins, so everything lands together
     const d = buffer.getChannelData(0), sr = buffer.sampleRate
     const starts = Array.from({ length: count }, (_, i) => { let k = Math.floor(i * slot * sr); const end = k + Math.floor(slot * 0.5 * sr); while (k < end && Math.abs(d[k]) < 0.04) k++; return Math.max(0, k / sr - 0.003) })
@@ -209,7 +217,7 @@ export function loadWords(list: string[]) {
   return Promise.all(list.map((es) => {
     if (!clips.has(es)) {
       const file = wordFile(es)
-      clips.set(es, !file ? Promise.resolve(null) : fetch(file).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then((d) => c.decodeAudioData(d)).then((buffer) => {
+      clips.set(es, !file ? Promise.resolve(null) : fetch(file).then(bytes).then((d) => c.decodeAudioData(d)).then((buffer) => {
         // Skip the quiet before the word, so it lands on the beat
         const d = buffer.getChannelData(0); let i = 0
         while (i < d.length && Math.abs(d[i]) < 0.03) i++
