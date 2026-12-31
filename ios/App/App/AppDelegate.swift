@@ -99,11 +99,25 @@ class SpeakPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
         return s
     }()
 
+    /// The same woman's voice every time, Mexican Spanish first. Apple's cartoonish voices and men are left for last.
+    private static func voice() -> AVSpeechSynthesisVoice? {
+        let odd = ["Eddy", "Flo", "Grandma", "Grandpa", "Reed", "Rocko", "Sandy", "Shelley"]
+        let places = ["es-MX", "es-US", "es-ES"]
+        let women = AVSpeechSynthesisVoice.speechVoices().filter { v in
+            v.language.hasPrefix("es") && v.gender == .female && !odd.contains { v.name.hasPrefix($0) }
+        }
+        let best = women.min { a, b in
+            let pa = places.firstIndex(of: a.language) ?? places.count, pb = places.firstIndex(of: b.language) ?? places.count
+            return pa != pb ? pa < pb : a.quality.rawValue > b.quality.rawValue
+        }
+        return best ?? places.lazy.compactMap { AVSpeechSynthesisVoice(language: $0) }.first
+    }
+
     @objc func speak(_ call: CAPPluginCall) {
         let text = call.getString("text") ?? ""
         let rate = call.getFloat("rate") ?? 1
         DispatchQueue.main.async {
-            guard let voice = ["es-MX", "es-US", "es-ES"].lazy.compactMap({ AVSpeechSynthesisVoice(language: $0) }).first else {
+            guard let voice = Self.voice() else {
                 #if targetEnvironment(simulator)
                 voiceNote("voices: " + Set(AVSpeechSynthesisVoice.speechVoices().map { $0.language }).sorted().joined(separator: " "))
                 #endif

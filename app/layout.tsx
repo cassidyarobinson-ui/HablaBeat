@@ -1,31 +1,13 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
-import { Inter, Fredoka, Chango, Montserrat } from "next/font/google"
+import localFont from "next/font/local"
 import "./globals.css"
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
-})
-
-const fredoka = Fredoka({
-  variable: "--font-fredoka",
-  subsets: ["latin"],
-  weight: ["700"],
-})
-
-const chango = Chango({
-  variable: "--font-chango",
-  subsets: ["latin"],
-  weight: ["400"],
-})
-
-const montserrat = Montserrat({
-  variable: "--font-montserrat",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
-})
+// The fonts live in app/fonts, so builds don't depend on Google Fonts
+const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", weight: "100 900", variable: "--font-inter", display: "swap" })
+const fredoka = localFont({ src: "./fonts/fredoka-latin-700-normal.woff2", weight: "700", variable: "--font-fredoka", display: "swap" })
+const chango = localFont({ src: "./fonts/chango-latin-400-normal.woff2", weight: "400", variable: "--font-chango", display: "swap" })
+const montserrat = localFont({ src: "./fonts/montserrat-latin-wght-normal.woff2", weight: "100 900", variable: "--font-montserrat", display: "swap" })
 
 export const viewport: Viewport = {
   width: "device-width",
