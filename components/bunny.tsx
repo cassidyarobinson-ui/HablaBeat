@@ -1,6 +1,6 @@
 "use client"
 
-import { ITEMS, SLOTS, useOutfit, type Worn } from "@/lib/outfits"
+import { BARE_ARM, BEHIND_ARM, ITEMS, SLOTS, useOutfit, type Item, type Slot, type Worn } from "@/lib/outfits"
 
 // Drawn on the same 824 x 824 square as me-bunny.svg.
 const ART: Record<string, React.ReactNode> = {
@@ -54,6 +54,9 @@ const ART: Record<string, React.ReactNode> = {
   ),
 }
 
+// Shoes go on instead of his bare feet
+const NO_FEET = `polygon(${[[0, 0], [824, 0], [824, 824], [700, 824], [585, 690], [560, 682], [520, 697], [470, 705], [430, 702], [370, 696], [300, 686], [272, 676], [240, 690], [120, 824], [0, 824]].map(([x, y]) => `${(x / 8.24).toFixed(2)}% ${(y / 8.24).toFixed(2)}%`).join()})`
+
 const pct = (n: number) => `${(n / 824) * 100}%`
 
 /** The bunny, in whatever the player dressed it in. `trying` shows clothes before buying. */
@@ -61,14 +64,19 @@ export default function Bunny({ className = "", trying, style }: { className?: s
   const worn = useOutfit()
   const outfit = trying ?? worn
   const on = SLOTS.flatMap((s) => (outfit[s] && ITEMS[outfit[s]!] ? [ITEMS[outfit[s]!]] : []))
+  const picture = (file: string, at: readonly number[]) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img key={file} src={`/images/closet/${file}.webp`} alt="" draggable={false} className="absolute max-w-none" style={{ left: pct(at[0]), top: pct(at[1]), width: pct(at[2]), height: pct(at[3]) }} />
+  )
+  const draw = (i: Item) => i.at ? picture(i.id, i.at) : <svg key={i.id} viewBox="0 0 824 824" className="absolute inset-0 h-full w-full">{ART[i.id]}</svg>
+  const main = outfit.body ? ITEMS[outfit.body] : undefined
   return (
     <span aria-hidden className={`pointer-events-none block ${/absolute|relative/.test(className) ? "" : "relative"} ${className}`} style={style} data-outfit={on.map((i) => i.id).join(" ") || "none"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/images/me-bunny.svg" alt="" draggable={false} className="absolute inset-0 h-full w-full" />
-      {on.map((i) => i.at ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key={i.id} src={`/images/closet/${i.id}.webp`} alt="" draggable={false} className="absolute max-w-none" style={{ left: pct(i.at[0]), top: pct(i.at[1]), width: pct(i.at[2]), height: pct(i.at[3]) }} />
-      ) : <svg key={i.id} viewBox="0 0 824 824" className="absolute inset-0 h-full w-full">{ART[i.id]}</svg>)}
+      <img src="/images/me-bunny.svg" alt="" draggable={false} className="absolute inset-0 h-full w-full" style={outfit.feet ? { clipPath: NO_FEET } : undefined} />
+      {on.filter((i) => i.slot === "feet" || BEHIND_ARM.includes(i.slot)).map(draw)}
+      {main?.arm ? picture(main.id.replace("-body", "-arm"), main.arm) : BEHIND_ARM.some((s) => outfit[s as Slot]) && picture("arm", BARE_ARM)}
+      {on.filter((i) => i.slot !== "feet" && !BEHIND_ARM.includes(i.slot)).map(draw)}
     </span>
   )
 }

@@ -3,10 +3,14 @@
 import { useSyncExternalStore } from "react"
 
 /** One thing per place. Listed from the back to the front, the order they are drawn in. */
-export const SLOTS = ["feet", "body", "waist", "belt", "neck", "hand", "spur", "face", "head", "pin"] as const
+export const SLOTS = ["feet", "body", "waist", "belt", "hand", "neck", "spur", "face", "head", "pin"] as const
+/** These go behind the arm that hangs in front of him. */
+export const BEHIND_ARM: readonly string[] = ["body", "waist", "belt", "hand"]
+export const BARE_ARM: Box = [551, 470, 86, 168]
 export type Slot = (typeof SLOTS)[number]
 export type Worn = Partial<Record<Slot, string>>
 
+type Box = [number, number, number, number]
 export type Item = {
   id: string; slot: Slot
   /** In coins. 0 for a country's clothes. */
@@ -16,12 +20,14 @@ export type Item = {
   /** An emoji for drawn items. The others have pictures in public/images/closet. */
   icon?: string
   /** Where the picture goes on the bunny's 824 x 824 square: left, top, width, height. */
-  at?: [number, number, number, number]
+  at?: Box
+  /** For a main outfit: the arm that hangs in front of it, in its sleeve. */
+  arm?: Box
 }
 export type Rack = { id: string; name: string; flag: string; note?: string; items: Item[] }
 
-const piece = (country: string, file: string, slot: Slot, name: string, english: string, at: Item["at"]): Item =>
-  ({ id: `${country}-${file}`, slot, cost: 0, name, english, at })
+const piece = (country: string, file: string, slot: Slot, name: string, english: string, at: Item["at"], arm?: Item["arm"]): Item =>
+  ({ id: `${country}-${file}`, slot, cost: 0, name, english, at, arm })
 
 /** A new country: add its pictures to public/images/closet, then its rack here, in the order of the song path. */
 export const RACKS: Rack[] = [
@@ -34,32 +40,32 @@ export const RACKS: Rack[] = [
     { id: "headphones", slot: "head", name: "Headphones", icon: "🎧", cost: 600 },
   ] },
   { id: "colombia", name: "Colombia", flag: "🇨🇴", note: "The easy style of the Caribbean coast, with weaving by Zenú and Wayuu artists.", items: [
-    piece("colombia", "body", "body", "Guayabera y pollera", "Shirt and ruffled skirt", [139, 431, 516, 311]),
-    piece("colombia", "head", "head", "Sombrero vueltiao", "Woven hat", [150, 49, 540, 282]),
-    piece("colombia", "feet", "feet", "Alpargatas", "Woven shoes", [250, 668, 294, 94]),
-    piece("colombia", "bag", "hand", "Mochila wayuu", "Woven bag", [566, 602, 102, 192]),
-    piece("colombia", "collar", "neck", "Collar", "Beaded necklace", [236, 431, 322, 181]),
+    piece("colombia", "body", "body", "Guayabera y pollera", "Shirt and ruffled skirt", [156, 431, 444, 281], [549, 470, 88, 168]),
+    piece("colombia", "head", "head", "Sombrero vueltiao", "Woven hat", [150, 49, 540, 299]),
+    piece("colombia", "feet", "feet", "Alpargatas", "Woven shoes", [242, 679, 306, 85]),
+    piece("colombia", "bag", "hand", "Mochila wayuu", "Woven bag", [564, 605, 96, 180]),
+    piece("colombia", "collar", "neck", "Collar", "Beaded necklace", [240, 431, 316, 175]),
   ] },
   { id: "bolivia", name: "Bolivia", flag: "🇧🇴", note: "Bright wool and bold shapes from Quechua and Aymara weavers in the mountains.", items: [
-    piece("bolivia", "body", "body", "Pollera y aguayo", "Skirt and shawl", [139, 431, 516, 311]),
-    piece("bolivia", "head", "head", "Bombín", "Bowler hat", [229, 49, 408, 267]),
-    piece("bolivia", "feet", "feet", "Abarcas", "Sandals", [250, 668, 294, 96]),
-    piece("bolivia", "bag", "hand", "Chuspa", "Woven pouch", [562, 604, 107, 184]),
+    piece("bolivia", "body", "body", "Pollera y aguayo", "Skirt and shawl", [194, 431, 440, 281], [548, 470, 90, 168]),
+    piece("bolivia", "head", "head", "Bombín", "Bowler hat", [229, 49, 408, 284]),
+    piece("bolivia", "feet", "feet", "Abarcas", "Sandals", [242, 683, 306, 83]),
+    piece("bolivia", "bag", "hand", "Chuspa", "Woven pouch", [560, 606, 104, 178]),
     piece("bolivia", "pin", "pin", "T'ika", "Pom-pom pin", [557, 233, 86, 130]),
   ] },
   { id: "chile", name: "Chile", flag: "🇨🇱", note: "What huasos, the riders of the central valley, wear for sun and cold.", items: [
-    piece("chile", "body", "body", "Poncho de huaso", "Poncho and shirt", [144, 414, 511, 328]),
-    piece("chile", "head", "head", "Chupalla", "Straw hat", [148, 49, 544, 280]),
-    piece("chile", "feet", "feet", "Botas", "Riding boots", [250, 662, 294, 94]),
-    piece("chile", "wrap", "neck", "Manta", "Striped wrap", [204, 431, 396, 233]),
-    piece("chile", "spur", "spur", "Espuela", "Silver spur", [506, 690, 98, 66]),
+    piece("chile", "body", "body", "Poncho de huaso", "Poncho and shirt", [150, 414, 479, 304], [548, 470, 90, 168]),
+    piece("chile", "head", "head", "Chupalla", "Straw hat", [148, 49, 544, 297]),
+    piece("chile", "feet", "feet", "Botas", "Riding boots", [244, 679, 300, 89]),
+    piece("chile", "wrap", "neck", "Manta", "Striped wrap", [200, 431, 414, 218]),
+    piece("chile", "spur", "spur", "Espuela", "Silver spur", [512, 700, 94, 66]),
   ] },
   { id: "argentina", name: "Argentina", flag: "🇦🇷", note: "Roomy pants and strong boots, made for gauchos riding across the Pampas.", items: [
-    piece("argentina", "body", "body", "Bombachas y chaleco", "Baggy pants and vest", [147, 425, 508, 317]),
-    piece("argentina", "head", "head", "Boina", "Beret", [221, 49, 416, 257]),
-    piece("argentina", "feet", "feet", "Botas de potro", "Riding boots", [250, 664, 294, 92]),
-    piece("argentina", "sash", "waist", "Faja", "Woven sash", [196, 596, 410, 146]),
-    piece("argentina", "belt", "belt", "Rastra", "Silver belt", [186, 579, 420, 85]),
+    piece("argentina", "body", "body", "Bombachas y chaleco", "Baggy pants and vest", [161, 425, 437, 285], [549, 470, 88, 168]),
+    piece("argentina", "head", "head", "Boina", "Beret", [221, 49, 416, 272]),
+    piece("argentina", "feet", "feet", "Botas de potro", "Riding boots", [244, 679, 300, 89]),
+    piece("argentina", "sash", "waist", "Faja", "Woven sash", [200, 583, 390, 137]),
+    piece("argentina", "belt", "belt", "Rastra", "Silver belt", [198, 581, 399, 61]),
   ] },
 ]
 export const ITEMS: Record<string, Item> = Object.fromEntries(RACKS.flatMap((r) => r.items).map((i) => [i.id, i]))
