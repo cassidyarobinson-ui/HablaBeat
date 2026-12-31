@@ -49,6 +49,8 @@ function build() {
   const c = (ctx = new AudioContext({ latencyHint: "interactive" }))
   // On iPhones, plays even when the ringer is off, as songs do
   try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = "playback" } catch {}
+  // iPhones only allow sound once a finger lifts, not when it lands, and stop it after a call. Any tap brings it back.
+  for (const e of ["touchend", "pointerup", "click", "keydown"]) document.addEventListener(e, () => { if (c.state !== "running") void c.resume().catch(() => {}) }, { capture: true, passive: true })
   const squash = c.createDynamicsCompressor()
   squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.16
   // Evens out the loud moments, then keeps anything left from crackling
@@ -73,6 +75,14 @@ function build() {
   const d = noise.getChannelData(0)
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   return c
+}
+
+/** A sound file's contents. Inside the iPhone app, sound files arrive with the status 0 instead of 200. */
+async function bytes(r: Response) {
+  if (!r.ok && r.status !== 0) throw new Error(String(r.status))
+  const data = await r.arrayBuffer()
+  if (!data.byteLength) throw new Error("Empty sound file")
+  return data
 }
 
 /* ── Instruments ───────────────────────────────────────────── */
@@ -106,7 +116,7 @@ type Loaded = { buffer: AudioBuffer; starts: number[] }
 const files = new Map<string, Promise<void>>()
 const loaded = new Map<string, Loaded>()
 function loadFile(file: string, slot: number, count: number) {
-  if (!files.has(file)) files.set(file, fetch(`/audio/band/${file}.mp3`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then((d) => ctx!.decodeAudioData(d)).then((buffer) => {
+  if (!files.has(file)) files.set(file, fetch(`/audio/band/${file}.mp3`).then(bytes).then((d) => ctx!.decodeAudioData(d)).then((buffer) => {
     // Find where each note really begins, so everything lands together
     const d = buffer.getChannelData(0), sr = buffer.sampleRate
     const starts = Array.from({ length: count }, (_, i) => { let k = Math.floor(i * slot * sr); const end = k + Math.floor(slot * 0.5 * sr); while (k < end && Math.abs(d[k]) < 0.04) k++; return Math.max(0, k / sr - 0.003) })
@@ -207,7 +217,7 @@ export function loadWords(list: string[]) {
   return Promise.all(list.map((es) => {
     if (!clips.has(es)) {
       const file = wordFile(es)
-      clips.set(es, !file ? Promise.resolve(null) : fetch(file).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then((d) => c.decodeAudioData(d)).then((buffer) => {
+      clips.set(es, !file ? Promise.resolve(null) : fetch(file).then(bytes).then((d) => c.decodeAudioData(d)).then((buffer) => {
         // Skip the quiet before the word, so it lands on the beat
         const d = buffer.getChannelData(0); let i = 0
         while (i < d.length && Math.abs(d[i]) < 0.03) i++
@@ -377,7 +387,10 @@ function fxAt(fx: Fx, at: number, n: number) {
 export async function startBeat(beat?: string) {
   const c = build()
   if (beat) set({ beat })
-  void c.resume()
+  void c.resume().catch(() => {})
+  if (state.on) return
+  // The first tap may have to lift before sound is allowed
+  if (c.state !== "running") await new Promise<void>((ok) => { const look = () => { if (c.state === "running") done() }, done = () => { c.removeEventListener("statechange", look); ok() }; c.addEventListener("statechange", look); setTimeout(done, 2000) })
   if (state.on) return
   // Wait a moment for the players on the first go, so it doesn't start on stand-ins
   await Promise.race([loadBand(state.beat), new Promise((ok) => setTimeout(ok, 1500))])
