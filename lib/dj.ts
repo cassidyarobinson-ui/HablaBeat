@@ -2,8 +2,8 @@
 import { useSyncExternalStore } from "react"
 import { canSpeak, speak } from "@/lib/speak"
 import { WORD_AUDIO } from "@/lib/songs/word-audio"
+import { beatOf, type Sound, type Voice } from "@/lib/beats"
 
-export type BeatId = "reggaeton" | "cumbia" | "house" | "hiphop"
 export type Layer = "drums" | "bass" | "melody"
 export type Fx = "horn" | "scratch" | "clap" | "drop"
 /** How a word is said. Tapping the same word again moves to the next one. */
@@ -16,36 +16,14 @@ export type Hit = Landed & { word?: string; chop?: Chop; fx?: Fx }
 /** Four bars of sixteenths. */
 export const LOOP = 64
 
-type Beat = {
-  name: string; flag: string; bpm: number; swing: number
-  kick: string; snare: string; clap: string; hat: string; shaker: string
-  /** One chord a bar, as notes above the bass note. */
-  chords: { root: number; notes: number[] }[]
-  bass: string; stab: string; tune: number[]; voice: "pluck" | "organ" | "piano" | "keys"
-}
-// Patterns are sixteen steps: x is a hit, o a soft one
-export const BEATS: Record<BeatId, Beat> = {
-  reggaeton: { name: "Reggaetón", flag: "🇵🇷", bpm: 94, swing: 0,
-    kick: "x...x...x...x...", snare: "...x..x....x..x.", clap: "................", hat: "o.o.o.o.o.o.o.o.", shaker: "................",
-    chords: [{ root: 33, notes: [57, 60, 64] }, { root: 29, notes: [57, 60, 65] }, { root: 36, notes: [55, 60, 64] }, { root: 31, notes: [55, 59, 62] }],
-    bass: "x..x..x.x..x..x.", stab: "..............x.", tune: [76, 0, 0, 74, 0, 0, 72, 0, 0, 0, 69, 0, 72, 0, 0, 0], voice: "pluck" },
-  cumbia: { name: "Cumbia", flag: "🇨🇴", bpm: 96, swing: 0,
-    kick: "x.......x.......", snare: "................", clap: "....x.......x...", hat: "................", shaker: "x.oox.oox.oox.oo",
-    chords: [{ root: 33, notes: [57, 60, 64] }, { root: 33, notes: [57, 60, 64] }, { root: 28, notes: [56, 59, 64] }, { root: 33, notes: [57, 60, 64] }],
-    bass: "x.....x.x...x...", stab: "..x...x...x...x.", tune: [69, 0, 72, 0, 76, 0, 0, 0, 74, 0, 72, 0, 71, 0, 0, 0], voice: "organ" },
-  house: { name: "House", flag: "🪩", bpm: 120, swing: 0,
-    kick: "x...x...x...x...", snare: "................", clap: "....x.......x...", hat: "..x...x...x...x.", shaker: "o.o.o.o.o.o.o.o.",
-    chords: [{ root: 29, notes: [60, 65, 69] }, { root: 31, notes: [59, 62, 67] }, { root: 33, notes: [60, 64, 69] }, { root: 33, notes: [60, 64, 67] }],
-    bass: "..x...x...x...x.", stab: "x..x..x...x..x..", tune: [0, 0, 0, 0, 81, 0, 79, 0, 0, 0, 76, 0, 0, 0, 79, 0], voice: "piano" },
-  hiphop: { name: "Hip-hop", flag: "🧢", bpm: 86, swing: 0.22,
-    kick: "x......x..x.....", snare: "....x.......x...", clap: "................", hat: "x.x.x.x.x.x.x.x.", shaker: "................",
-    chords: [{ root: 38, notes: [57, 60, 65] }, { root: 31, notes: [57, 59, 65] }, { root: 36, notes: [55, 59, 64] }, { root: 33, notes: [55, 60, 64] }],
-    bass: "x......x..x...x.", stab: "x.........x.....", tune: [0, 0, 76, 0, 0, 0, 74, 0, 72, 0, 0, 0, 0, 0, 0, 0], voice: "keys" },
-}
-export const BEAT_IDS = Object.keys(BEATS) as BeatId[]
+/** How fast words are said. The pitch stays the same. */
+export type Pace = "slow" | "normal" | "fast"
+const PACE: Record<Pace, number> = { slow: 0.72, normal: 1, fast: 1.3 }
+/** Tempo, as a share of the beat's usual speed. */
+export const TEMPO = { min: 0.7, max: 1.3 }
 
-type State = { on: boolean; beat: BeatId; layers: Record<Layer, boolean>; hits: Hit[] }
-let state: State = { on: false, beat: "reggaeton", layers: { drums: true, bass: true, melody: true }, hits: [] }
+type State = { on: boolean; beat: string; tempo: number; pace: Pace; layers: Record<Layer, boolean>; hits: Hit[] }
+let state: State = { on: false, beat: "cumbia", tempo: 1, pace: "normal", layers: { drums: true, bass: true, melody: true }, hits: [] }
 const listeners = new Set<() => void>()
 const set = (part: Partial<State>) => { state = { ...state, ...part }; listeners.forEach((l) => l()) }
 const FIRST = state
@@ -59,7 +37,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 let step = 0, nextTime = 0, ticks = 0
 const live = new Set<AudioScheduledSourceNode>()
 
-const sixteenth = () => 60 / BEATS[state.beat].bpm / 4
+const sixteenth = () => 60 / (beatOf(state.beat).bpm * state.tempo) / 4
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
 
 function build() {
@@ -69,7 +47,11 @@ function build() {
   try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = "playback" } catch {}
   const squash = c.createDynamicsCompressor()
   squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.16
-  out = c.createGain(); out.connect(squash).connect(c.destination)
+  // Evens out the loud moments, then keeps anything left from crackling
+  const guard = c.createDynamicsCompressor()
+  guard.threshold.value = -5; guard.knee.value = 0; guard.ratio.value = 20; guard.attack.value = 0.001; guard.release.value = 0.08
+  const level = c.createGain(); level.gain.value = 0.72
+  out = c.createGain(); out.gain.value = 0.75; out.connect(squash).connect(guard).connect(level).connect(c.destination)
   for (const l of ["drums", "bass", "melody"] as Layer[]) { buses[l] = c.createGain(); buses[l].gain.value = state.layers[l] ? 1 : 0; buses[l].connect(out) }
   words = c.createGain(); words.gain.value = 1.5; words.connect(out)
   echo = c.createGain()
@@ -109,28 +91,85 @@ function kick(at: number, to: AudioNode, peak = 0.95) {
 }
 function snare(at: number, to: AudioNode, peak = 0.42) { hiss(at, peak, 0.17, "highpass", 1500, to); tone(at, 55, peak * 0.7, 0.1, "triangle", 2000, to) }
 function clap(at: number, to: AudioNode, peak = 0.4) { for (const d of [0, 0.011, 0.024]) hiss(at + d, peak, d === 0.024 ? 0.17 : 0.03, "bandpass", 1500, to, 1.2) }
-const VOICES: Record<Beat["voice"], (at: number, m: number, peak: number, long: number, to: AudioNode) => void> = {
-  pluck: (t, m, p, l, to) => { tone(t, m, p, l * 0.8, "square", 2400, to); tone(t, m, p * 0.7, l * 0.8, "sawtooth", 2000, to, 8) },
-  organ: (t, m, p, l, to) => { tone(t, m, p, l * 0.7, "square", 1900, to, -6); tone(t, m + 12, p * 0.6, l * 0.7, "sawtooth", 2600, to, 6) },
-  piano: (t, m, p, l, to) => { tone(t, m, p * 1.1, l, "triangle", 5200, to); tone(t, m, p * 0.5, l * 0.7, "sawtooth", 3000, to, 4) },
-  keys: (t, m, p, l, to) => { tone(t, m, p * 1.3, l * 1.6, "sine", 5000, to); tone(t, m + 12, p * 0.35, l, "triangle", 3000, to) },
+/** A drum skin: the pitch drops a little as it rings. */
+function skin(at: number, freq: number, peak: number, length: number, to: AudioNode) {
+  const o = ctx!.createOscillator()
+  o.frequency.setValueAtTime(freq * 1.35, at); o.frequency.exponentialRampToValueAtTime(freq, at + 0.04)
+  o.connect(env(at, peak, length, to)); ring(o, at, length + 0.02)
+  hiss(at, peak * 0.3, 0.02, "bandpass", freq * 6, to)
+}
+function wood(at: number, freq: number, peak: number, to: AudioNode) {
+  const o = ctx!.createOscillator(); o.type = "triangle"; o.frequency.value = freq
+  o.connect(env(at, peak, 0.055, to, 0.001)); ring(o, at, 0.07)
+}
+const DRUM: Record<Sound, (at: number, vol: number, to: AudioNode) => void> = {
+  kick: (t, v, to) => kick(t, to, 0.9 * v),
+  low: (t, v, to) => skin(t, 104, 0.6 * v, 0.26, to),
+  high: (t, v, to) => skin(t, 250, 0.36 * v, 0.14, to),
+  slap: (t, v, to) => { hiss(t, 0.34 * v, 0.06, "bandpass", 2100, to, 1.4); skin(t, 320, 0.2 * v, 0.05, to) },
+  snare: (t, v, to) => snare(t, to, 0.42 * v),
+  clap: (t, v, to) => clap(t, to, 0.4 * v),
+  clave: (t, v, to) => wood(t, 2350, 0.4 * v, to),
+  bell: (t, v, to) => { wood(t, 560, 0.2 * v, to); tone(t, 79, 0.05 * v, 0.12, "square", 5000, to) },
+  hat: (t, v, to) => { hiss(t, 0.16 * v, 0.045, "highpass", 7600, to) },
+  shaker: (t, v, to) => { hiss(t, 0.15 * v, 0.06, "bandpass", 5200, to, 1.6) },
+  // A scrape is lots of tiny clicks
+  guiro: (t, v, to) => { const long = v > 0.6 ? 0.1 : 0.045; for (let d = 0; d < long; d += 0.011) hiss(t + d, 0.17 * v, 0.01, "bandpass", 3600 + d * 9000, to, 2.2) },
 }
 
+/** A plucked string, worked out once for each note. */
+const strings = new Map<number, AudioBuffer>()
+function pluck(at: number, midi: number, peak: number, length: number, to: AudioNode) {
+  let b = strings.get(midi)
+  if (!b) {
+    const c = ctx!, rate = c.sampleRate, n = Math.round(rate / hz(midi)), long = Math.round(rate * 1.4)
+    b = c.createBuffer(1, long, rate)
+    const d = b.getChannelData(0), loop = Float32Array.from({ length: n }, () => Math.random() * 2 - 1)
+    for (let i = 0; i < long; i++) { const k = i % n; d[i] = loop[k]; loop[k] = 0.4975 * (loop[k] + loop[(k + 1) % n]) }
+    strings.set(midi, b)
+  }
+  const s = ctx!.createBufferSource(), g = ctx!.createGain()
+  s.buffer = b; g.gain.setValueAtTime(peak * 4, at); g.gain.setTargetAtTime(0, at + length, 0.05)
+  s.connect(g).connect(to); ring(s, at, length + 0.3)
+}
+/** Reeds and flutes hold their note instead of dying away. */
+function hold(at: number, midi: number, peak: number, length: number, type: OscillatorType, cut: number, to: AudioNode, detune = 0) {
+  const c = ctx!, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain()
+  o.type = type; o.frequency.value = hz(midi); o.detune.value = detune; f.type = "lowpass"; f.frequency.value = cut
+  g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(peak, at + 0.03); g.gain.setValueAtTime(peak * 0.85, at + Math.max(0.04, length - 0.05)); g.gain.linearRampToValueAtTime(0.0001, at + length)
+  o.connect(f).connect(g).connect(to); ring(o, at, length + 0.02)
+}
+const VOICES: Record<Voice, (at: number, m: number, peak: number, long: number, to: AudioNode) => void> = {
+  guitar: (t, m, p, l, to) => pluck(t, m, p, l, to),
+  accordion: (t, m, p, l, to) => { hold(t, m, p * 0.75, l, "sawtooth", 2600, to, -7); hold(t, m, p * 0.6, l, "square", 2200, to, 7) },
+  bandoneon: (t, m, p, l, to) => { hold(t, m, p * 0.9, l, "sawtooth", 1700, to, -4); hold(t, m - 12, p * 0.4, l, "square", 1200, to, 4) },
+  flute: (t, m, p, l, to) => { hold(t, m, p * 1.7, l, "triangle", 2600, to); hiss(t, p * 0.25, l * 0.6, "bandpass", hz(m) * 2, to, 3) },
+  piano: (t, m, p, l, to) => { tone(t, m, p * 1.1, l, "triangle", 5200, to); tone(t, m, p * 0.5, l * 0.7, "sawtooth", 3000, to, 4) },
+  marimba: (t, m, p, l, to) => { tone(t, m, p * 1.6, 0.3, "sine", 6000, to); tone(t, m + 24, p * 0.4, 0.06, "sine", 8000, to) },
+  synth: (t, m, p, l, to) => { tone(t, m, p, l * 0.8, "square", 2400, to); tone(t, m, p * 0.7, l * 0.8, "sawtooth", 2000, to, 8) },
+  drum: (t, m, p, l, to) => (m > 61 ? DRUM.high : (a: number, v: number, o: AudioNode) => skin(a, 180, 0.5 * v, 0.18, o))(t, p * 14, to),
+}
+
+const hit = (p: string | undefined, n: number) => { const c = p?.[n % p.length]; return c === "x" || c === "r" ? 1 : c === "o" ? 0.45 : 0 }
 function playStep(n: number, at: number) {
-  const b = BEATS[state.beat], s = n % 16, bar = Math.floor(n / 16) % 4, chord = b.chords[bar], six = sixteenth()
-  const t = at + (s % 2 ? six * b.swing : 0)
-  const on = (p: string) => (p[s] === "x" ? 1 : p[s] === "o" ? 0.45 : 0)
-  if (on(b.kick)) kick(t, buses.drums)
-  if (on(b.snare)) snare(t, buses.drums, 0.42)
-  if (on(b.clap)) clap(t, buses.drums)
-  if (on(b.hat)) hiss(t, 0.16 * on(b.hat), 0.045, "highpass", 7600, buses.drums)
-  if (on(b.shaker)) hiss(t, 0.15 * on(b.shaker), 0.07, "bandpass", 5200, buses.drums, 1.6)
-  // A little roll into the next time round
-  if (bar === 3 && s >= 13) snare(t, buses.drums, 0.16 + (s - 13) * 0.08)
-  if (on(b.bass)) tone(t, chord.root + (state.beat === "cumbia" && s === 8 ? 7 : 0) + 12, 0.42, six * 2.6, "sawtooth", 520, buses.bass)
-  if (on(b.stab)) chord.notes.forEach((m) => VOICES[b.voice](t, m, 0.07, six * 2.4, buses.melody))
-  const m = b.tune[s]
-  if (m && bar % 2 === 0) VOICES[b.voice](t, m, 0.075, six * 2, buses.melody)
+  const b = beatOf(state.beat), s = n % 16, bar = Math.floor(n / 16) % 4, chord = b.chords[bar], six = sixteenth()
+  const t = at + (s % 2 ? six * (b.swing ?? 0) : 0)
+  for (const k in b.drums) { const v = hit(b.drums[k as Sound], n); if (v) DRUM[k as Sound](t, v, buses.drums) }
+  if (hit(b.bass, n)) {
+    const fifth = b.bass[n % b.bass.length] === "r"
+    if (b.bassVoice === "drum") skin(t, fifth ? 128 : 78, fifth ? 0.55 : 0.9, 0.34, buses.bass)
+    else {
+      const m = chord.root + 12 + (fifth ? 7 : 0)
+      if (b.bassVoice === "upright") { pluck(t, m, 0.17, six * 3, buses.bass); tone(t, m, 0.34, six * 2.6, "triangle", 700, buses.bass) }
+      else tone(t, m, 0.42, six * 2.6, "sawtooth", 520, buses.bass)
+    }
+  }
+  const soft = hit(b.stab, n)
+  if (soft) chord.notes.forEach((m, i) => VOICES[b.voice](t + (b.voice === "guitar" ? i * 0.012 : 0), m, 0.065 * soft, six * 1.7, buses.melody))
+  if (hit(b.pick, n)) VOICES[b.voice](t, [...chord.notes, chord.notes[0] + 12][[0, 2, 1, 3][Math.floor(s / 2) % 4]], 0.075, six * 2.5, buses.melody)
+  // The tune takes a turn, then leaves room for the player's words
+  const m = bar < 2 ? b.tune[n % 32] : 0
+  if (m) { let long = 1; while (long < 6 && !b.tune[(n % 32) + long] && (n % 32) + long < 32) long++; VOICES[b.lead](t, m, 0.07, six * long * 0.92, buses.melody) }
   for (const h of state.hits) if (h.at === n && h.born !== ticks) (h.word ? sayAt(h.word, h.chop ?? 0, t, 0.85) : fxAt(h.fx!, t))
 }
 
@@ -165,9 +204,39 @@ function piece(clip: Clip, at: number, rate: number, length: number, vol: number
   if (wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w).connect(echo) }
   s.start(at, clip.from); s.stop(at + long + 0.01); live.add(s); s.onended = () => live.delete(s)
 }
+const paced = new Map<string, Clip>()
+/** The same word, slower or faster, without changing how high the voice is: short overlapping slices, lined up where they match. */
+function atPace(es: string, clip: Clip): Clip {
+  const rate = PACE[state.pace]
+  if (rate === 1) return clip
+  const key = `${es} ${state.pace}`, had = paced.get(key)
+  if (had) return had
+  const sr = clip.buffer.sampleRate, from = clip.buffer.getChannelData(0).subarray(Math.floor(clip.from * sr))
+  const size = Math.round(sr * 0.04) & ~1, half = size / 2, seek = Math.round(sr * 0.009), total = Math.floor(from.length / rate)
+  const buffer = ctx!.createBuffer(1, total + size, sr), to = buffer.getChannelData(0)
+  let last = 0
+  for (let o = 0; o < total; o += half) {
+    let best = Math.round(o * rate)
+    if (o) {
+      // Slide a little to where this slice carries on smoothly from the last one
+      const want = last + half, middle = best; let top = -Infinity
+      for (let d = -seek; d <= seek; d += 4) {
+        const at = middle + d; if (at < 0 || at + half >= from.length || want + half >= from.length) continue
+        let sum = 0; for (let i = 0; i < half; i += 8) sum += from[at + i] * from[want + i]
+        if (sum > top) { top = sum; best = at }
+      }
+    }
+    for (let i = 0; i < size && best + i < from.length; i++) to[o + i] += from[best + i] * (o === 0 && i < half ? 1 : 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size))
+    last = best
+  }
+  const made = { buffer, from: 0 }
+  paced.set(key, made)
+  return made
+}
 function sayAt(es: string, chop: Chop, at: number, vol = 1) {
-  const clip = ready.get(es)
-  if (!clip) return void loadWords([es])
+  const first = ready.get(es)
+  if (!first) return void loadWords([es])
+  const clip = atPace(es, first)
   const six = sixteenth()
   // The music steps back a little while a word is said
   for (const l of ["bass", "melody"] as Layer[]) if (state.layers[l]) { const g = buses[l].gain; g.cancelScheduledValues(at); g.setTargetAtTime(0.5, at, 0.02); g.setTargetAtTime(1, at + 0.45, 0.12) }
@@ -194,7 +263,7 @@ function fxAt(fx: Fx, at: number) {
 }
 
 /* ── Controls ──────────────────────────────────────────────── */
-export async function startBeat(beat?: BeatId) {
+export async function startBeat(beat?: string) {
   const c = build()
   if (beat) set({ beat })
   void c.resume()
@@ -212,7 +281,10 @@ export function stopBeat() {
   live.forEach((n) => { try { n.stop() } catch {} }); live.clear()
   if (state.on) set({ on: false })
 }
-export function pickBeat(beat: BeatId) { set({ beat }) }
+export function pickBeat(beat: string) { set({ beat, tempo: 1 }) }
+export const setTempo = (tempo: number) => set({ tempo: Math.min(TEMPO.max, Math.max(TEMPO.min, tempo)) })
+export const setPace = (pace: Pace) => set({ pace })
+export const bpmNow = (s: { beat: string; tempo: number }) => Math.round(beatOf(s.beat).bpm * s.tempo)
 export function toggleLayer(l: Layer) {
   const layers = { ...state.layers, [l]: !state.layers[l] }
   set({ layers })

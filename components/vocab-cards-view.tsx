@@ -8,7 +8,8 @@ import { SONG_WORDS, type RecallWord } from "@/lib/songs/words"
 import { canSpeak, speak, stopSpeaking } from "@/lib/speak"
 import Bunny from "./bunny"
 import DjBooth, { useBeat, useQuietWhenHidden } from "./dj-booth"
-import { BEAT_IDS, BEATS, loadWords, LOOP, pickBeat, place, setHits, startBeat, stopBeat, tapFx, tapWord, useDj, type Chop, type Hit } from "@/lib/dj"
+import { BEATS, beatOf } from "@/lib/beats"
+import { loadWords, LOOP, pickBeat, place, setHits, startBeat, stopBeat, tapFx, tapWord, useDj, type Chop, type Hit } from "@/lib/dj"
 
 type Song = { number: number; title: string }
 export type Group = { title: string; flag: string; songs: Song[] }
@@ -88,7 +89,7 @@ export default function VocabCardsView({ groups, onMyWords }: { groups: Group[];
     <div className="px-4 pt-4 pb-28 max-w-md mx-auto text-gray-900" data-testid="vocab-cards">
       <button data-testid="dj-row" className={`${row} text-white`} style={{ background: "linear-gradient(100deg,#6D28D9,#DB2777)" }} onClick={() => setDj(true)}>
         <span aria-hidden className="text-3xl leading-none">🎧</span>
-        <span className="flex-1"><span className="block font-bold">DJ mode</span><span className="block text-sm">Mix Spanish words over a beat</span></span>
+        <span className="flex-1"><span className="block font-bold">DJ mode</span><span className="block text-sm">Mix Spanish words over Latin beats</span></span>
         <span aria-hidden className="text-xl font-bold">›</span>
       </button>
       <div className="rounded-2xl bg-white px-4 py-3.5 mb-3" style={{ border: "1px solid #dfe7f3" }} data-testid="cards-total">
@@ -142,7 +143,7 @@ export default function VocabCardsView({ groups, onMyWords }: { groups: Group[];
       })}
 
       {deck && <CardSession deck={deck} onClose={() => setDeck(null)} />}
-      {dj && <DjBooth title="" words={shuffle(groups.flatMap(groupDeck)).map((c) => c.word)} onClose={() => setDj(false)} />}
+      {dj && <DjBooth onClose={() => setDj(false)} />}
     </div>
   )
 }
@@ -258,8 +259,8 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
                 )}
               </div>
               <div className="mt-3 flex items-center gap-2 rounded-3xl p-2 text-white" style={{ background: dj.on ? "linear-gradient(100deg,#6D28D9,#DB2777)" : "#312E81" }}>
-                <button onClick={toggleBeat} role="switch" aria-checked={dj.on} data-testid="card-beat" className="flex min-h-[48px] flex-1 items-center gap-2.5 rounded-2xl px-2 text-left font-bold active:scale-95 transition-transform"><span aria-hidden className={`text-2xl leading-none ${dj.on ? "dj-record" : ""}`}>💿</span><span>{dj.on ? BEATS[dj.beat].name : "Play with a beat"}{dj.on && <span className="block text-xs font-semibold">{song.length ? `${song.length} ${song.length === 1 ? "word" : "words"} in your song` : "Words you know join your song"}</span>}</span></button>
-                {dj.on && <button onClick={() => pickBeat(BEAT_IDS[(BEAT_IDS.indexOf(dj.beat) + 1) % BEAT_IDS.length])} className="min-h-[44px] rounded-full px-3.5 text-sm font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.2)" }}>Next beat</button>}
+                <button onClick={toggleBeat} role="switch" aria-checked={dj.on} data-testid="card-beat" className="flex min-h-[48px] flex-1 items-center gap-2.5 rounded-2xl px-2 text-left font-bold active:scale-95 transition-transform"><span aria-hidden className={`text-2xl leading-none ${dj.on ? "dj-record" : ""}`}>💿</span><span>{dj.on ? `${beatOf(dj.beat).name} ${beatOf(dj.beat).places.map((p) => p.flag).join("")}` : "Play with a beat"}{dj.on && <span className="block text-xs font-semibold">{song.length ? `${song.length} ${song.length === 1 ? "word" : "words"} in your song` : "Words you know join your song"}</span>}</span></button>
+                {dj.on && <button onClick={() => pickBeat(BEATS[(BEATS.findIndex((b) => b.id === dj.beat) + 1) % BEATS.length].id)} className="min-h-[44px] rounded-full px-3.5 text-sm font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.2)" }}>Next beat</button>}
                 {dj.on && <button onClick={stopBeat} className="min-h-[44px] rounded-full px-3.5 text-sm font-bold active:scale-95 transition-transform" style={{ background: "rgba(255,255,255,.2)" }}>Stop</button>}
               </div>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -296,7 +297,7 @@ function CardSession({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           </>
         )}
       </div>
-      {booth && <DjBooth title={deck.title} words={deck.cards.map((c) => c.word)} start={song} onClose={() => setBooth(false)} />}
+      {booth && <DjBooth deck={{ title: deck.title, words: deck.cards.map((c) => c.word) }} start={song} onClose={() => setBooth(false)} />}
     </div>
   )
 }
