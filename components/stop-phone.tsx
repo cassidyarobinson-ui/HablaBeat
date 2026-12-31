@@ -21,7 +21,6 @@ const LINE = 0.35
 const LOOK = {
   // Pale, so the blue bunny stands out on it
   now: { background: "#e3f0fd", color: BLUE, "--edge": BLUE },
-  done: { background: "#15803d", color: "#fff", "--edge": "#0d5a2a" },
   open: { background: "#fff", color: "#334155", "--edge": "#b6c2d1" },
 } as unknown as Record<string, React.CSSProperties>
 
@@ -41,10 +40,13 @@ function Painting({ song }: { song: number }) {
   )
 }
 
+/** On every song you've finished. */
+const Trophy = ({ className }: { className: string }) => <span aria-hidden data-testid="trophy" className={`grid h-8 w-8 place-items-center rounded-full bg-white text-[17px] leading-none ${className}`} style={{ border: "2px solid #f2b93b", boxShadow: "0 2px 6px rgba(15,23,42,.25)" }}>🏆</span>
+
 const BUNNY = 88
 
 /** Sits on the circle you're on, covering its number, and hops to the next one when it changes. */
-function HoppingBunny({ spot, hidden, label, onTap }: { spot: string; hidden: boolean; label: string; onTap: (at: { x: number; y: number }) => void }) {
+function HoppingBunny({ spot, trophy, hidden, label, onTap }: { spot: string; trophy: boolean; hidden: boolean; label: string; onTap: (at: { x: number; y: number }) => void }) {
   const me = useRef<HTMLButtonElement>(null)
   const body = useRef<HTMLSpanElement>(null)
   const was = useRef<{ x: number; y: number } | null>(null)
@@ -94,6 +96,7 @@ function HoppingBunny({ spot, hidden, label, onTap }: { spot: string; hidden: bo
     <button ref={me} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onTap({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) }} aria-label={label} data-testid="path-bunny" data-pad-left="[data-pad-here]" data-pad-down="[data-pad-here]" data-pad-right="[data-pad-play]"
       className={`absolute z-[1] rounded-2xl ${hidden ? "invisible" : ""}`}>
       <span ref={body} className="block" style={{ transformOrigin: "50% 100%" }}><Bunny className="h-[88px] w-[88px]" style={{ filter: "drop-shadow(0 0 7px rgba(255,255,255,.95))" }} /></span>
+      {trophy && <Trophy className="absolute -right-2 top-2.5" />}
     </button>
   )
 }
@@ -240,10 +243,10 @@ export default function StopPhone(p: ExploreProps) {
                   <li key={s.number} data-song={s.number} data-spot={`s${s.number}`} className="relative mb-[36px] flex justify-center">
                     <div className="relative" style={{ transform: shift }}>
                       <button onClick={() => pick(ci, s.number)} data-pad-item="" data-pad-then="[data-pad-play]" data-pad-first={sits || undefined} data-pad-here={sits || undefined} data-pad-auto={here ? undefined : ""} aria-current={sits ? "true" : undefined} aria-label={`${s.number}. ${s.title}${done ? ", completed" : ""}`} className="relative flex flex-col items-center">
-                        <span aria-hidden className="path-node relative flex h-[68px] w-[76px] items-center justify-center gap-0.5 rounded-[50%]" style={LOOK[sits ? "now" : done ? "done" : "open"]}>
+                        <span aria-hidden className="path-node relative flex h-[68px] w-[76px] items-center justify-center gap-0.5 rounded-[50%]" style={LOOK[sits ? "now" : "open"]}>
                           <span className={`font-extrabold leading-none tabular-nums ${s.number > 9 ? "text-[26px] tracking-tight" : "text-[30px]"}`}>{s.number}</span>
                           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={NOTE} /></svg>
-                          {done && <span className="absolute -right-1 -top-1 grid h-7 w-7 place-items-center rounded-full bg-white text-sm font-black text-green-700" style={{ border: "2px solid #15803d" }}>✓</span>}
+                          {done && !sits && <Trophy className="absolute -right-2 -top-2" />}
                         </span>
                       </button>
                     </div>
@@ -263,7 +266,7 @@ export default function StopPhone(p: ExploreProps) {
             </ol>
           </section>
         ))}
-        <HoppingBunny spot={bunnyAt} hidden={p.bunnyHidden} label={`Watch the bunny in ${stop.country}`} onTap={p.onBunny} />
+        <HoppingBunny spot={bunnyAt} trophy={!bonus && played(named.number)} hidden={p.bunnyHidden} label={`Watch the bunny in ${stop.country}`} onTap={p.onBunny} />
       </div>
 
       {/* Always within reach of the thumb */}

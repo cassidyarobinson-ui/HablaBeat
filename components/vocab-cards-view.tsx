@@ -54,7 +54,7 @@ export function SectionCards({ group, small }: { group: Group; small?: boolean }
   const n = countKnown(known, cards)
   return (
     <>
-      {small ? <button onClick={() => setOpen(true)} data-testid="section-tile" aria-label={`${group.title} flashcards. You know ${n} of ${cards.length}`} className={SIDE}><span aria-hidden className="text-xl leading-none">🃏</span><span aria-hidden>Cards</span></button> : (
+      {small ? <button onClick={() => setOpen(true)} data-testid="section-tile" aria-label={`${group.title} flashcards. You know ${n} of ${cards.length}`} className={`${SIDE} relative`}><span aria-hidden className="text-xl leading-none">🃏</span><span aria-hidden>Cards</span>{n > 0 && <span aria-hidden data-testid="cards-known" className="absolute -right-1.5 -top-2 rounded-full px-1.5 py-1 text-[11px] font-bold leading-none tabular-nums text-white" style={{ background: "#0A5CA8", border: "2px solid #fff" }}>{n}/{cards.length}</span>}</button> : (
       <button onClick={() => setOpen(true)} data-testid="section-cards" className="mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left lg:mt-2 lg:py-2.5 text-gray-900 active:scale-[.98] transition-transform" style={{ background: "#f3f5f8" }}>
         <span className="text-3xl leading-none" aria-hidden>🃏</span>
         <span className="flex-1 min-w-0">
