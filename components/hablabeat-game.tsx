@@ -2,6 +2,7 @@
 
 import { downloadSong, isApp, SITE } from "@/lib/songs/downloads"
 import { AccountRow } from "@/components/account"
+import Arrival from "@/components/arrival"
 import BottomNav, { ProgressTitle, type NavTab } from "@/components/bottom-nav"
 import { turnSideways } from "@/lib/tv-view"
 import React, { useState, useRef, useEffect, useCallback } from "react"
@@ -1677,6 +1678,8 @@ export default function HablaBeat() {
   const [worldSwipeOffset, setWorldSwipeOffset] = useState(0)
   const [worldSwipeAnimating, setWorldSwipeAnimating] = useState(false)
   // Home page mode — "dashboard" (default) or "map" (legacy view)
+  /** The country whose clothes the closet opens on. */
+  const [closetRack, setClosetRack] = useState<string | null>(null)
   const [homeView, setHomeView] = useState<"dashboard" | "map" | "passport" | "words" | "all" | "cards" | "pad" | "closet">("dashboard")
   // Favorited songs (persisted) + dashboard modals
   const [favoriteSongs, setFavoriteSongs] = useState<Set<number>>(new Set())
@@ -3361,7 +3364,7 @@ export default function HablaBeat() {
   const stats = (
     <StatsBar streak={dailyStreak} lit={daily.songDone} coins={totalVocabBank} spent={timeSpent(dailyTimeSeconds)}
       onStreak={() => { setHomeView("passport"); window.scrollTo(0, 0) }}
-      onCoins={() => { setHomeView("closet"); window.scrollTo(0, 0) }} />
+      onCoins={() => { setClosetRack(null); setHomeView("closet"); window.scrollTo(0, 0) }} />
   )
 
   // ── FULLSCREEN TABS — Passport / Favorites and lists ──────────────────────
@@ -3548,9 +3551,13 @@ export default function HablaBeat() {
       return (
         <div className="min-h-screen" style={{ background: "linear-gradient(#ffffff,#e3effb)" }}>
           <TabHeader title="Bunny's closet" tab="closet" />
-          <BunnyCloset coins={totalVocabBank} owned={storeOwned} onBuy={(key, cost) => {
-            if (totalVocabBank < cost || storeOwned.includes(key)) return
-            setStoreOwned((prev) => [...prev, key])
+          <BunnyCloset start={closetRack} played={curriculumData.flatMap((c) => c.sections).filter((x: any) => x.songs.some((y: any) => popHighScores[y.number] > 0)).map((x: any) => x.country as string)} onGo={(country) => {
+            const stop: any = curriculumData.flatMap((c) => c.sections).find((x: any) => x.country === country)
+            if (!stop) return
+            setDashboardSectionOverride(stop.id); setFocusedSongNumber(null); setHomeView("dashboard"); window.scrollTo(0, 0)
+          }} coins={totalVocabBank} owned={storeOwned} onBuy={(keys, cost) => {
+            if (totalVocabBank < cost) return
+            setStoreOwned((prev) => [...new Set([...prev, ...keys])])
             setTotalVocabBank(totalVocabBank - cost)
             // Saved here because the effect above skips a balance of 0.
             localStorage.setItem("hablabeat-total-vocab-bank", JSON.stringify(totalVocabBank - cost))
@@ -3828,6 +3835,7 @@ export default function HablaBeat() {
           }} />
         )}
         <BottomNav tab="dashboard" onChange={setHomeView} />
+        {!lunaWorldCountry && celebrations.length === 0 && <Arrival country={missionCountry} onCloset={(rack) => { setClosetRack(rack); setHomeView("closet"); window.scrollTo(0, 0) }} />}
 
         {/* ── World placeholder modal — future end-of-country mini-game ─────── */}
         {worldPlaceholder && (

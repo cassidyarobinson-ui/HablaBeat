@@ -1,9 +1,9 @@
 "use client"
 
-import { useOutfit, type OutfitId } from "@/lib/outfits"
+import { ITEMS, SLOTS, useOutfit, type Worn } from "@/lib/outfits"
 
 // Drawn on the same 824 x 824 square as me-bunny.svg.
-const ART: Record<OutfitId, React.ReactNode> = {
+const ART: Record<string, React.ReactNode> = {
   hat: (
     <g transform="rotate(5 430 250)">
       <path d="M312 250C312 165 360 128 430 128s118 37 118 122Z" fill="#F7CB62" />
@@ -54,15 +54,21 @@ const ART: Record<OutfitId, React.ReactNode> = {
   ),
 }
 
-/** The bunny, in whatever the player dressed it in. `trying` shows an outfit before buying. */
-export default function Bunny({ className = "", trying, style }: { className?: string; trying?: OutfitId | null; style?: React.CSSProperties }) {
+const pct = (n: number) => `${(n / 824) * 100}%`
+
+/** The bunny, in whatever the player dressed it in. `trying` shows clothes before buying. */
+export default function Bunny({ className = "", trying, style }: { className?: string; trying?: Worn; style?: React.CSSProperties }) {
   const worn = useOutfit()
-  const outfit = trying === undefined ? worn : trying
+  const outfit = trying ?? worn
+  const on = SLOTS.flatMap((s) => (outfit[s] && ITEMS[outfit[s]!] ? [ITEMS[outfit[s]!]] : []))
   return (
-    <span aria-hidden className={`pointer-events-none block ${/absolute|relative/.test(className) ? "" : "relative"} ${className}`} style={style} data-outfit={outfit ?? "none"}>
+    <span aria-hidden className={`pointer-events-none block ${/absolute|relative/.test(className) ? "" : "relative"} ${className}`} style={style} data-outfit={on.map((i) => i.id).join(" ") || "none"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/images/me-bunny.svg" alt="" draggable={false} className="absolute inset-0 h-full w-full" />
-      {outfit && <svg viewBox="0 0 824 824" className="absolute inset-0 h-full w-full">{ART[outfit]}</svg>}
+      {on.map((i) => i.at ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={i.id} src={`/images/closet/${i.id}.webp`} alt="" draggable={false} className="absolute max-w-none" style={{ left: pct(i.at[0]), top: pct(i.at[1]), width: pct(i.at[2]), height: pct(i.at[3]) }} />
+      ) : <svg key={i.id} viewBox="0 0 824 824" className="absolute inset-0 h-full w-full">{ART[i.id]}</svg>)}
     </span>
   )
 }

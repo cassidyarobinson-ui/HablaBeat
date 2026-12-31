@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useWide } from "@/lib/use-wide"
+import { useNewClothes } from "@/lib/visited"
 
 export type NavTab = "dashboard" | "map" | "passport" | "cards" | "closet"
 
@@ -13,6 +14,9 @@ const TABS: { id: NavTab; label: string; shape: React.ReactNode; cut?: React.Rea
   { id: "cards", label: "Flashcards", shape: <><path d="M7.5 6.5v-2a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2" fill="none" /><rect x="3.5" y="6.5" width="14" height="14" rx="1.6" /></>, cut: <path d="M7.5 11.5h6M7.5 15.5h3.5" /> },
   { id: "closet", label: "Bunny's closet", shape: <path d="M8.6 3.6 3.2 6.5a.9.9 0 0 0-.4 1.2l1.6 3.1a.9.9 0 0 0 1.2.4l1.6-.8v8.9a1.2 1.2 0 0 0 1.2 1.2h7.2a1.2 1.2 0 0 0 1.2-1.2v-8.9l1.6.8a.9.9 0 0 0 1.2-.4l1.6-3.1a.9.9 0 0 0-.4-1.2l-5.4-2.9a3.4 3.4 0 0 1-6.8 0Z" /> },
 ]
+
+/** New clothes are waiting. */
+const NewDot = () => <span data-testid="new-dot" className="absolute -right-1.5 -top-1 h-3.5 w-3.5 rounded-full" style={{ background: "#E11D48", border: "2px solid #fff" }} />
 
 type Props = { tab: NavTab; onChange: (tab: NavTab) => void }
 
@@ -32,6 +36,7 @@ const WIDE_TABS: { id: NavTab; icon: string; label: string }[] = [
 
 /** Computers: four tabs. Explore is the map; a country's page sits inside it. */
 function WideNav({ tab, onChange }: Props) {
+  const fresh = useNewClothes().length > 0
   const current = tab === "dashboard" ? "map" : tab
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 bg-white pb-safe-bottom" style={{ borderTop: "1px solid #dfe5ee" }}>
@@ -40,7 +45,7 @@ function WideNav({ tab, onChange }: Props) {
           <button key={t.id} aria-current={t.id === current ? "page" : undefined}
             onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}
             className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
-            <span className={`text-2xl leading-none ${t.id === current ? "" : "opacity-80"}`} aria-hidden>{t.icon}</span>
+            <span className={`relative text-2xl leading-none ${t.id === current ? "" : "opacity-80"}`} aria-hidden>{t.icon}{t.id === "closet" && fresh && <NewDot />}</span>
             <span className="text-[13px] font-medium" style={{ color: t.id === current ? "#0A66B8" : "#475569" }}>{t.label}</span>
           </button>
         ))}
@@ -57,6 +62,7 @@ let lastTab = -1
 
 /** Phones: a floating glass bar with the five main places in the app. */
 function PhoneNav({ tab, onChange }: Props) {
+  const fresh = useNewClothes().length > 0
   const at = TABS.findIndex((t) => t.id === tab)
   const [spot, setSpot] = useState(lastTab < 0 ? at : lastTab)
   useEffect(() => {
@@ -73,11 +79,12 @@ function PhoneNav({ tab, onChange }: Props) {
           return (
             <button key={t.id} aria-current={on ? "page" : undefined}
               onClick={() => { onChange(t.id); window.scrollTo(0, 0) }}
-              aria-label={t.label} className="relative flex min-h-[50px] items-center justify-center text-slate-950 active:scale-90 transition-transform">
+              aria-label={t.id === "closet" && fresh ? `${t.label}, new clothes` : t.label} className="relative flex min-h-[50px] items-center justify-center text-slate-950 active:scale-90 transition-transform">
               <svg width="28" height="28" viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 {t.shape}
                 {t.cut && <g fill="none" stroke={on ? "#fff" : "currentColor"}>{t.cut}</g>}
               </svg>
+              {t.id === "closet" && fresh && <span aria-hidden className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2"><NewDot /></span>}
             </button>
           )
         })}

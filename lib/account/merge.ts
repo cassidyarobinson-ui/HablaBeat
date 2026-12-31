@@ -8,7 +8,7 @@ type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
 export const PROGRESS_KEYS = [
   "best-flow", "total-vocab-bank", "best-grades", "song-play-counts", "pop-high-scores", "fly-high-scores", "favorites",
   "challenges-sent", "challenges-won", "challenge-coins", "store-owned", "active-theme", "active-pointer", "lunas-purse",
-  "daily-time", "tutorial-done", "daily", "comprehension", "cards-known", "time-goal", "bunny-outfit",
+  "daily-time", "tutorial-done", "daily", "comprehension", "cards-known", "time-goal", "bunny-outfit", "outfit-auto", "visited", "closet-new",
 ].map((k) => `hablabeat-${k}`)
 
 /** These grow by adding: coins, times played, seconds in the app. */

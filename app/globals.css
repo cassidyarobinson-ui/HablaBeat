@@ -270,3 +270,8 @@ nav[aria-label="Main"] [data-pad-on] { border-radius: 9999px; outline-offset: -3
 nav[aria-label="Your route"] [data-pad-on] { outline-offset: -4px; }
 .hb-pin[data-pad-on] { outline: none !important; z-index: 9; }
 .hb-pin[data-pad-on] .hb-dot { outline: 5px solid #f97316; outline-offset: 2px; }
+
+/* New clothes unlocked */
+@keyframes arrival-in { from { transform: translateY(-24px) scale(.94); opacity: 0 } 60% { transform: translateY(4px) scale(1.02); opacity: 1 } }
+.arrival-in { animation: arrival-in .45s ease-out }
+@media (prefers-reduced-motion: reduce) { .arrival-in { animation: none } }
