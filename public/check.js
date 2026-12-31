@@ -3,7 +3,7 @@
   localStorage.setItem("hablabeat-tutorial-done", "true")
   const out = [], box = document.createElement("pre"), wait = (ms) => new Promise((r) => setTimeout(r, ms))
   box.style.cssText = "position:fixed;left:4px;right:4px;top:60px;z-index:99999;background:#000d;color:#7CFC98;font:11px/1.35 monospace;padding:8px;white-space:pre-wrap;pointer-events:none"
-  const say = (t) => { out.push(t); box.textContent = out.join("\n"); document.body.appendChild(box) }
+  const say = (t) => { out.push(t); box.textContent = out.join("\n"); document.body.appendChild(box); try { window.Capacitor.nativePromise("Filesystem", "writeFile", { path: "chk.txt", directory: "DOCUMENTS", data: out.join("\n"), encoding: "utf8" }).catch(() => {}) } catch {} }
   const A = window.Audio, made = []
   window.Audio = function (s) { const a = new A(s); made.push(a); return a }
   window.addEventListener("error", (e) => say("ERR " + e.message)); window.addEventListener("unhandledrejection", (e) => say("REJ " + (e.reason && e.reason.message || e.reason)))
@@ -28,6 +28,7 @@
     if (step === "2") { out.push(...(localStorage.getItem("chk-log") || "").split("\n"))
       const s = [...document.querySelectorAll("button")].filter((b) => /El Salvador/.test(b.textContent)).pop(); say("El Salvador button " + !!s); s && s.click(); await wait(3500); localStorage.setItem("chk", "3"); await song(6, "next stop's song (download)"); localStorage.setItem("chk-log", out.join("\n")); await wait(500); location.reload(); return }
     out.push(...(localStorage.getItem("chk-log") || "").split("\n"))
+    try { const r = await window.Capacitor.nativePromise("CapacitorHttp", "request", { url: "https://hablabeat.com/audio/song-20.m4a", method: "GET", headers: { Range: "bytes=0-524287" }, responseType: "arraybuffer" }); say("hablabeat.com song file: " + r.status + " " + JSON.stringify(r.headers).slice(0, 700) + " size " + String(r.data).length) } catch (e) { say("hablabeat.com FAIL " + (e.message || e)) }
     const n = [...document.querySelectorAll("nav[aria-label=Main] button")][3]; n.click(); await wait(900); q("[data-testid=dj-row]").click(); await wait(2500)
     const p = q("[data-dj-pad='1']"); say("pads " + document.querySelectorAll("[data-dj-pad]").length); p.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 })); await wait(3000)
     say(`tap a word: sound engine ${ctx && ctx.state}, clock ${ctx && ctx.currentTime.toFixed(1)}, loudest ${await peak(3000)}`)

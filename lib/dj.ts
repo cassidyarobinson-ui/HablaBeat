@@ -49,6 +49,8 @@ function build() {
   const c = (ctx = new AudioContext({ latencyHint: "interactive" }))
   // On iPhones, plays even when the ringer is off, as songs do
   try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = "playback" } catch {}
+  // iPhones only allow sound once a finger lifts, not when it lands, and stop it after a call. Any tap brings it back.
+  for (const e of ["touchend", "pointerup", "click", "keydown"]) document.addEventListener(e, () => { if (c.state !== "running") void c.resume().catch(() => {}) }, { capture: true, passive: true })
   const squash = c.createDynamicsCompressor()
   squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.004; squash.release.value = 0.16
   // Evens out the loud moments, then keeps anything left from crackling
@@ -377,7 +379,10 @@ function fxAt(fx: Fx, at: number, n: number) {
 export async function startBeat(beat?: string) {
   const c = build()
   if (beat) set({ beat })
-  void c.resume()
+  void c.resume().catch(() => {})
+  if (state.on) return
+  // The first tap may have to lift before sound is allowed
+  if (c.state !== "running") await new Promise<void>((ok) => { const look = () => { if (c.state === "running") done() }, done = () => { c.removeEventListener("statechange", look); ok() }; c.addEventListener("statechange", look); setTimeout(done, 2000) })
   if (state.on) return
   // Wait a moment for the players on the first go, so it doesn't start on stand-ins
   await Promise.race([loadBand(state.beat), new Promise((ok) => setTimeout(ok, 1500))])
